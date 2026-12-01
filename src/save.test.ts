@@ -11,7 +11,7 @@ describe("存档编解码", () => {
   });
 
   it("旧档重开继承仙缘、性别、灵根、账簿与利是，其余归零", () => {
-    const meta = { days: 9, served: 50, revenue: 900, bestRevenue: 200, bestServed: 12, goalsMet: 4, maxRealm: 1, topDays: [] };
+    const meta = { days: 9, served: 50, revenue: 900, bestRevenue: 200, bestServed: 12, goalsMet: 4, peakRealm: 1, topDays: [] };
     const tasks = { activeId: "gather_food", progress: 0, completed: ["open_shop", "first_order"] };
     const s = newSave({ ascensions: 2, playerGender: "female", shopkeeperRoot: ["fire"], meta, lastGiftDate: "2026-11-01", giftStreak: 3, jade: 7, tasks });
     expect(s).toMatchObject({ ascensions: 2, playerGender: "female", meta, lastGiftDate: "2026-11-01", giftStreak: 3, day: 1, coins: newSave().coins, jade: 7, tasks });

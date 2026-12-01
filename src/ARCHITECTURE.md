@@ -10,6 +10,7 @@ Phaser 3 + TypeScript 竖屏经营游戏。领域词汇见根目录 `GLOSSARY.md
 | `logic.ts` | 纯规则函数，不依赖 Phaser/DOM，`logic.test.ts` 覆盖。读 `config.ts`。 |
 | `booth.ts` | **雅座生命周期**（纯逻辑）：领座→等菜→烹饪→待传→传菜→用膳→离店的全部状态切换、清空、选下一桌、桌卡文字。场景不直接改雅座字段，只调这里。`booth.test.ts` 覆盖。 |
 | `save.ts` | **存档编解码**（纯逻辑）：`newSave`（新档，所有开局数值）、`parseSave`（读档与导入共用的清洗，版本不符返回 null）、`SAVE_VERSION`。`save.test.ts` 覆盖。 |
+| `cultivation.ts` | **修炼**（纯逻辑）：修为按墙钟结算、小层自动升层、瓶颈转根基、突破成功率拆解与成数、闭关掷定与出关、经脉受损与感悟、丹药表、读档清洗。`cultivation.test.ts` 覆盖。 |
 | `tasks.ts` | **主线任务**（纯逻辑）：任务链、动作/状态目标、领取推进、读档清洗。`tasks.test.ts` 覆盖。 |
 | `main.ts` | 入口：校验配置后启动 Phaser。 |
 | `scene/` | 唯一的 Phaser 场景 `TavernScene`，按功能拆成多个文件（见下）。 |
@@ -26,7 +27,7 @@ Phaser 3 + TypeScript 竖屏经营游戏。领域词汇见根目录 `GLOSSARY.md
 - **加新方法**：放进对应功能文件的 `XxxMethods` 类里，首参 `this: TavernScene`。
 - **加新功能文件**：导出 `XxxMethods`，再在 `TavernScene.ts` 的 import、`interface TavernScene extends …` 和 mixin 列表里各加一处。
 - **加新状态字段**：只在 `TavernScene.ts` 的类里声明（不要写 `private`，其他文件要访问）。
-- **玩法计时一律用 `this.time.now`（场景时钟）或 `this.time` 计时器、`this.tweens` 补间**：打开任何页面都不再暂停营业（`worldPaused` 已移除）。两处例外：**现实时钟**（天色、状态栏时辰）只允许 `SessionMethods.realNow()` 读 `new Date()`，且只用于表现；**采集冷却**（`scene/overlays/gathering.ts`，以及 `logic.ts` 的 `isGatherReady`、主界面与伙计页的采集倒计时）直接读 `Date.now()`，因为要求关页面也继续走，见 ADR-0017。
+- **玩法计时一律用 `this.time.now`（场景时钟）或 `this.time` 计时器、`this.tweens` 补间**：打开任何页面都不再暂停营业（`worldPaused` 已移除）。两处例外：**现实时钟**（天色、状态栏时辰）只允许 `SessionMethods.realNow()` 读 `new Date()`，且只用于表现；**修为与闭关**（`scene/cultivation.ts`、`src/cultivation.ts`）和**采集冷却**（`scene/overlays/gathering.ts`，以及 `logic.ts` 的 `isGatherReady`、主界面与伙计页的采集倒计时）直接读 `Date.now()`，因为要求关页面也继续走，见 ADR-0017。
 - **加新子系统页面**：用 `this.openSubsystemPage(标题)` 开页（黑底、标题、底部关闭条都在里面，**不暂停**营业），往返回的 layer 里加内容即可。菜单、结算这类非子系统弹窗不走它。
 
 ## 想改什么，看哪个文件
@@ -44,7 +45,7 @@ Phaser 3 + TypeScript 竖屏经营游戏。领域词汇见根目录 `GLOSSARY.md
 | 任务进度记账、任务页、主界面任务小条、领取奖励 | `scene/tasks.ts`（各系统的 `notifyTask` 调用点在对应文件里） |
 | 食客生成、进场方式、常客、随机事件 | `scene/patrons.ts` |
 | 价格/天气/利是在场景侧的换算，菜单列表 | `scene/rules.ts` |
-| 存档在场景侧：打包成存档、赋回场景、读写 localStorage（清洗与默认值在 `src/save.ts`；未上线前改结构就升版本号，不做迁移） | `scene/save.ts` |
+| 存档在场景侧：打包成存档、赋回场景、读写 localStorage（清洗与默认值在 `src/save.ts`；新增字段靠清洗补默认值，结构不兼容才升版本号，不做迁移） | `scene/save.ts` |
 | 副屏按钮与管理入口搭建、镜头拖拽、二级页面关闭 | `scene/ui.ts` |
 | 每帧 HUD 文字、按钮状态、雅座进度条、见闻录/提示 | `scene/hud.ts` |
 | 楼层切换、雅座视觉与布局 | `scene/floors.ts` |
@@ -59,9 +60,10 @@ Phaser 3 + TypeScript 竖屏经营游戏。领域词汇见根目录 `GLOSSARY.md
 | 仓库（目前只有「食材」标签页，按种列库存与介绍） | `scene/overlays/warehouse.ts` |
 | 营造页（扩建/起楼/灶台/门幡） | `scene/overlays/build.ts` |
 | 伙计名单、个人详情（加点、分工）、招聘页（头像行 + 全身像 + 属性栏） | `scene/overlays/staff.ts` |
-| 修为子系统入口（占位） | `scene/overlays/cultivation.ts` |
+| 修炼在场景侧：每秒结算全员修为、出关、发起闭关、指点、疗伤、仙玉跳时、买丹药 | `scene/cultivation.ts` |
+| 修为页（掌柜横卡 + 伙计两列、个人详情的成数拆解/五行日历/护法/闭关突破） | `scene/overlays/cultivation.ts` |
 | 设置页（音量滑条；玩法、账簿、存档入口） | `scene/overlays/settings.ts`；音量读写在 `audio.ts` |
-| 灵石商行 | `scene/overlays/bank.ts` |
+| 灵石商行（借贷、丹药） | `scene/overlays/bank.ts` |
 | 结算弹窗 | `scene/overlays/settlement.ts` |
 | 营业中快照的写入与恢复（刷新＝提前打烊） | `scene/save.ts` 的 `sessionSnapshot` / `restoreInterruptedSession` |
 | 玩法说明、账簿、存档导入导出 | `scene/overlays/info.ts` |

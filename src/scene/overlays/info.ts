@@ -1,5 +1,6 @@
 // 二级页面：玩法说明、账簿成就、存档导入导出。
-import { REALMS, getAchievements } from "../../logic";
+import { getAchievements } from "../../logic";
+import { REALMS } from "../../cultivation";
 import { parseSave } from "../../save";
 import { CODE_PREFIX, decodeSaveCode, encodeSaveCode } from "../../savecode";
 import { SAVE_KEY } from "../constants";
@@ -39,7 +40,7 @@ export class InfoOverlayMethods {
       "打开任何页面都不会暂停营业；打烊后到结算前管理只读，点开【营业】结算才领奖励、天数 +1。",
       "天色与天气按现实时间变化，只做氛围，不影响玩法。",
       "客人想吃的菜在今日菜单上才端得对：端对 +50%，端错只付半价。",
-      "「修为」子系统还在筹备，敬请期待。",
+      "每人的修为随现实时间增长，关掉游戏也照涨；大境界要在「修为」页闭关突破，成数越高越稳，失败不掉修为但会经脉受损。",
       "每天一个目标，达成有额外灵石；欠债期间不能扩建雇人，常客也不来。",
       "「账簿」看成绩、「存档」备份；缺灵石可去灵石商行借小借。",
     ];
@@ -61,7 +62,7 @@ export class InfoOverlayMethods {
   buildRecordOverlay(this: TavernScene) {
     const layer = this.openSubsystemPage("账簿");
     const meta = this.meta;
-    const realmName = REALMS[Math.min(Math.max(0, meta.maxRealm), REALMS.length - 1)].name;
+    const realmName = REALMS[Math.min(Math.max(0, meta.peakRealm), REALMS.length - 1)].name;
     const stats = [
       `累计营业 ${meta.days} 日`,
       `累计食客 ${meta.served} 位`,
@@ -69,7 +70,7 @@ export class InfoOverlayMethods {
       `单日最高 ${meta.bestRevenue} 灵石`,
       `单日最多 ${meta.bestServed} 位食客`,
       `每日目标达成 ${meta.goalsMet} 次`,
-      `最高境界 ${realmName} · 当前仙缘 ${this.ascensions} 重`,
+      `掌柜最高境界 ${realmName}`,
     ];
     stats.forEach((line, i) => {
       layer.add(this.add.text(40, 126 + i * 30, line, { fontSize: "18px", color: "#dddddd" }));

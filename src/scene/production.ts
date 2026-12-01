@@ -49,7 +49,7 @@ export class ProductionMethods {
   /** 领座：跑堂先走到门口接人，再走在客人前面领到桌边；客人落座后跑堂才离开。返回是否接了这单。 */
   startSeat(this: TavernScene, e: Employee): boolean {
     const rt = this.staffRt.get(e.id);
-    if (this.settling || !rt || rt.task || this.isGathering(e.id)) return false;
+    if (this.settling || !rt || rt.task || this.isAway(e.id)) return false;
     const first = this.queue[0];
     if (!first?.char.arrived) return false;
     const emptyBooths = this.booths
@@ -153,7 +153,7 @@ export class ProductionMethods {
   /** 烹饪：先接等得最久的一桌；优先做客人想吃且在菜单上、食材齐备的菜，否则按菜单轮转。返回是否起锅。 */
   startCook(this: TavernScene, e: Employee): boolean {
     const rt = this.staffRt.get(e.id);
-    if (this.settling || !rt || rt.task || this.isGathering(e.id)) return false;
+    if (this.settling || !rt || rt.task || this.isAway(e.id)) return false;
     const menu = this.getMenuDishes();
     if (menu.length === 0) return false;
     const index = nextBoothToCook(this.booths);
@@ -208,7 +208,7 @@ export class ProductionMethods {
   /** 传菜：跑堂走到灶台取菜，再端到客人桌上。返回是否接了这单。 */
   startServe(this: TavernScene, e: Employee): boolean {
     const rt = this.staffRt.get(e.id);
-    if (this.settling || !rt || rt.task || this.isGathering(e.id)) return false;
+    if (this.settling || !rt || rt.task || this.isAway(e.id)) return false;
     const index = nextBoothToServe(this.booths);
     if (index === -1) return false;
     const booth = this.booths[index];

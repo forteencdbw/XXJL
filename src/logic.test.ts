@@ -24,7 +24,6 @@ import {
   getSessionDurationMs,
   PATRON_KINDS,
   RANDOM_EVENTS,
-  REALMS,
   applyEvent,
   getAchievements,
   FLOOR_UNLOCKS,
@@ -52,11 +51,9 @@ import {
   getGoalProgress,
   getLoanDue,
   isGoalMet,
-  getNextRealm,
   pickPatronKind,
   pickPatronName,
   pickRandomEvent,
-  getRealmIndex,
   getSignUpgradeCost,
   getRepGain,
   getRepLevel,
@@ -759,26 +756,6 @@ describe("天气与开市利是", () => {
   });
 });
 
-describe("修为与境界", () => {
-  it("境界阈值严格递增，起点为炼气", () => {
-    expect(REALMS[0].name).toBe("炼气");
-    expect(REALMS[0].cultivation).toBe(0);
-    for (let i = 1; i < REALMS.length; i++) {
-      expect(REALMS[i].cultivation).toBeGreaterThan(REALMS[i - 1].cultivation);
-    }
-  });
-
-  it("修为落在区间内取对应境界，下一境界在阈值处推进", () => {
-    expect(getRealmIndex(0)).toBe(0);
-    expect(getRealmIndex(29)).toBe(0);
-    expect(getRealmIndex(30)).toBe(1);
-    expect(getRealmIndex(99999)).toBe(REALMS.length - 1);
-    expect(getNextRealm(0)?.name).toBe("筑基");
-    expect(getNextRealm(1000)).toBeNull();
-  });
-
-});
-
 describe("飞升开局与跨周目账簿", () => {
   it("账簿累加、保留单日最高与历史最高境界", () => {
     const first = updateMeta(EMPTY_META, {
@@ -796,7 +773,7 @@ describe("飞升开局与跨周目账簿", () => {
       bestRevenue: 63,
       bestServed: 9,
       goalsMet: 1,
-      maxRealm: 1,
+      peakRealm: 1,
     });
     expect(first.topDays).toEqual([{ day: 1, level: 1, served: 9, revenue: 63 }]);
     const second = updateMeta(first, {
@@ -813,7 +790,7 @@ describe("飞升开局与跨周目账簿", () => {
     expect(second.bestRevenue).toBe(63);
     expect(second.bestServed).toBe(9);
     expect(second.goalsMet).toBe(1);
-    expect(second.maxRealm).toBe(1);
+    expect(second.peakRealm).toBe(1);
   });
 
   it("本机单日榜只留收入最高的 5 天并降序", () => {
@@ -851,7 +828,7 @@ describe("飞升开局与跨周目账簿", () => {
         bestRevenue: 200,
         bestServed: 15,
         goalsMet: 20,
-        maxRealm: 7,
+        peakRealm: 7,
         topDays: [],
       },
       1,

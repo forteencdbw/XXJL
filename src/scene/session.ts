@@ -204,7 +204,7 @@ export class SessionMethods {
           rt.task = null;
           rt.char.setCarrying(false);
           rt.char.setMeditating(false);
-          if (this.isGathering(e.id)) {
+          if (this.isAway(e.id)) {
             rt.char.setVisible(false);
             continue;
           }
@@ -306,7 +306,7 @@ export class SessionMethods {
         rt.char.setCarrying(false);
         rt.char.setMeditating(false);
         rt.char.setDepth(20);
-        if (this.isGathering(e.id)) {
+        if (this.isAway(e.id)) {
           rt.char.setVisible(false);
           continue;
         }

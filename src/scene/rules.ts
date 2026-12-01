@@ -1,5 +1,5 @@
 // 经营规则的场景侧换算：价格、天气、开市利是、菜单；境界只读（修为子系统占位）。
-import { DISHES, getDailyGift, getDailyGoal, getDailySpecial, getDailyWeather, getFloorPriceMultiplier, getGiftStreak, getPostCapPriceBonus, getRealmIndex, getSpecialPrice, getWishPrice, localDateKey, pickRewardIngredient, adjustIngredient, INGREDIENT_BY_ID } from "../logic";
+import { DISHES, getDailyGift, getDailyGoal, getDailySpecial, getDailyWeather, getFloorPriceMultiplier, getGiftStreak, getPostCapPriceBonus, getSpecialPrice, getWishPrice, localDateKey, pickRewardIngredient, adjustIngredient, INGREDIENT_BY_ID } from "../logic";
 import type { DailyGoal, Dish } from "../logic";
 import type { Booth } from "./types";
 import type { TavernScene } from "./TavernScene";
@@ -7,7 +7,7 @@ import type { TavernScene } from "./TavernScene";
 export class RuleMethods {
   // ===== 修行 =====
   realmIndex(this: TavernScene): number {
-    return getRealmIndex(this.cultivation);
+    return this.shopkeeper.cult.realm;
   }
 
   currentDayGoal(this: TavernScene): DailyGoal {

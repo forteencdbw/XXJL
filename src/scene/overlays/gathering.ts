@@ -49,8 +49,8 @@ export class GatheringOverlayMethods {
     const spot = GATHERING_SPOTS.find((s) => s.id === spotId);
     if (!spot || !spot.ingredients.includes(ingredientId)) return;
     if (this.gathering[spotId]) return;
-    if (this.isGathering(e.id)) {
-      this.showHint(`${e.name}还在别处采集`);
+    if (this.isAway(e.id)) {
+      this.showHint(`${e.name}${this.isGathering(e.id) ? "还在别处采集" : "正在闭关或护法"}`);
       return;
     }
     if (this.staffRt.get(e.id)?.task) {
@@ -323,7 +323,7 @@ export class GatheringOverlayMethods {
       });
 
       layer.add(this.add.text(40, 820, "派谁去？", { fontSize: "15px", color: "#8a7a62" }));
-      const idle = this.workforce().filter((e) => !this.isGathering(e.id) && !this.staffRt.get(e.id)?.task);
+      const idle = this.workforce().filter((e) => !this.isAway(e.id) && !this.staffRt.get(e.id)?.task);
       const pick =
         idle.find((e) => e.id === this.gatheringPick) ??
         idle.reduce<Employee | undefined>((best, e) => (!best || e.stars.jiyuan > best.stars.jiyuan ? e : best), undefined);

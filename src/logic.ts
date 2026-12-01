@@ -1,5 +1,7 @@
 // 纯数值逻辑：不依赖 Phaser / DOM，便于单元测试。数值本身都在 config.ts。
 import { GAME } from "./config";
+import { newCultivation, sanitizeCultivation } from "./cultivation";
+import type { Cultivation } from "./cultivation";
 
 /** 员工可勾选的两项工作：跑堂（领座与传菜）/ 烹饪。 */
 export type Job = "seat" | "cook";
@@ -737,26 +739,6 @@ export function getDailyGift(
   };
 }
 
-// ===== 修为与境界（修为子系统占位，只读显示） =====
-export interface RealmDef {
-  name: string;
-  cultivation: number;
-}
-
-export const REALMS: RealmDef[] = C.realms;
-
-export function getRealmIndex(cultivation: number): number {
-  let index = 0;
-  for (let i = 0; i < REALMS.length; i++) {
-    if (cultivation >= REALMS[i].cultivation) index = i;
-  }
-  return index;
-}
-
-export function getNextRealm(cultivation: number): RealmDef | null {
-  return REALMS[getRealmIndex(cultivation) + 1] ?? null;
-}
-
 // ===== 跨周目账簿与成就 =====
 export interface MetaDayRecord {
   day: number;
@@ -791,7 +773,8 @@ export interface MetaStats {
   bestRevenue: number;
   bestServed: number;
   goalsMet: number;
-  maxRealm: number;
+  /** 掌柜到过的最高境界下标。 */
+  peakRealm: number;
   /** 本机单日收入前 5，按收入降序。 */
   topDays: MetaDayRecord[];
 }
@@ -803,7 +786,7 @@ export const EMPTY_META: MetaStats = {
   bestRevenue: 0,
   bestServed: 0,
   goalsMet: 0,
-  maxRealm: 0,
+  peakRealm: 0,
   topDays: [],
 };
 
@@ -829,7 +812,7 @@ export function updateMeta(
     bestRevenue: Math.max(meta.bestRevenue, session.revenue),
     bestServed: Math.max(meta.bestServed, session.served),
     goalsMet: meta.goalsMet + (session.goalMet ? 1 : 0),
-    maxRealm: Math.max(meta.maxRealm, session.realmIndex),
+    peakRealm: Math.max(meta.peakRealm, session.realmIndex),
     topDays,
   };
 }
@@ -853,9 +836,9 @@ const ACHIEVEMENT_DEFS: AchievementDef[] = [
   { id: "crowd", name: "门庭若市", desc: "累计接待 100 位食客", test: (m) => m.served >= 100 },
   { id: "full", name: "高朋满座", desc: "单日接待 15 位食客", test: (m) => m.bestServed >= 15 },
   { id: "richday", name: "日进斗金", desc: "单日收入 200 灵石", test: (m) => m.bestRevenue >= 200 },
-  { id: "goldcore", name: "金丹大道", desc: "达到金丹境", test: (m) => m.maxRealm >= 2 },
-  { id: "nascent", name: "元婴出窍", desc: "达到元婴境", test: (m) => m.maxRealm >= 3 },
-  { id: "great", name: "大乘圆满", desc: "达到大乘境", test: (m) => m.maxRealm >= 7 },
+  { id: "goldcore", name: "金丹大道", desc: "达到金丹境", test: (m) => m.peakRealm >= 2 },
+  { id: "nascent", name: "元婴出窍", desc: "达到元婴境", test: (m) => m.peakRealm >= 3 },
+  { id: "great", name: "大乘圆满", desc: "达到大乘境", test: (m) => m.peakRealm >= 7 },
   { id: "ascend", name: "飞升上界", desc: "完成一次飞升", test: (_m, a) => a >= 1 },
   { id: "tycoon", name: "富甲一方", desc: "累计收入 5000 灵石", test: (m) => m.revenue >= 5000 },
   { id: "veteran", name: "百日光阴", desc: "累计营业 100 日", test: (m) => m.days >= 100 },
@@ -882,6 +865,8 @@ export interface Employee {
   statPoints: number;
   /** 工作优先级：从上往下，空闲时取第一件能做的；on=false 表示不做这项。 */
   jobs: { job: Job; on: boolean }[];
+  /** 修为与境界（每人一条修炼线，ADR-0023）。 */
+  cult: Cultivation;
 }
 
 const S = C.staff;
@@ -934,6 +919,7 @@ export function createShopkeeper(rand: () => number = Math.random): Employee {
     exp: 0,
     statPoints: 0,
     jobs: (["cook", "seat"] as Job[]).map((job) => ({ job, on: true })),
+    cult: newCultivation(Date.now()),
   };
 }
 
@@ -999,7 +985,18 @@ export function rollCandidate(id: number, rand: () => number): Employee {
   }
   const name = S.names[Math.floor(rand() * S.names.length) % S.names.length];
   const root = rollRoot(rand);
-  return { id, name, look: rollLook(rand), root, stars, level: 1, exp: 0, statPoints: 0, jobs: defaultJobs({ root, stars }) };
+  return {
+    id,
+    name,
+    look: rollLook(rand),
+    root,
+    stars,
+    level: 1,
+    exp: 0,
+    statPoints: 0,
+    jobs: defaultJobs({ root, stars }),
+    cult: newCultivation(Date.now()),
+  };
 }
 
 /**
@@ -1057,6 +1054,7 @@ export function sanitizeEmployees(raw: unknown): Employee[] {
   if (!Array.isArray(raw)) return [];
   const clampStar = (v: unknown) => Math.min(S.maxStars, Math.max(1, Math.floor(Number(v) || 1)));
   const count = (v: unknown) => Math.max(0, Math.floor(Number(v) || 0));
+  const now = Date.now();
   return raw
     .filter((e) => e && typeof e.name === "string" && e.stars && Array.isArray(e.jobs) && Array.isArray(e.root))
     .filter((e) => ELEMENTS.some((el) => e.root.includes(el)))
@@ -1076,6 +1074,8 @@ export function sanitizeEmployees(raw: unknown): Employee[] {
         exp: count(e.exp),
         statPoints: count(e.statPoints),
         jobs,
+        // 旧档没有 cult：从炼气一层 0 修为开始（旧修为作废）
+        cult: sanitizeCultivation(e.cult, now),
       };
     });
 }

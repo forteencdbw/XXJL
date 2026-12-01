@@ -21,6 +21,16 @@ export class StaffMethods {
     return Object.values(this.gathering).some((g) => g.employeeId === id);
   }
 
+  /** 这个人是否在闭关或给人护法（墙钟时间到了才回店）。 */
+  isSecluded(this: TavernScene, id: number): boolean {
+    return this.workforce().some((e) => e.cult.seclusion && (e.id === id || e.cult.seclusion.guardians.includes(id)));
+  }
+
+  /** 不在店里：采集、闭关或护法。不能派活、辞退，也不在店里露面。 */
+  isAway(this: TavernScene, id: number): boolean {
+    return this.isGathering(id) || this.isSecluded(id);
+  }
+
   /** 空闲站位：第一优先工作的区域，同区多人依次错开。 */
   staffHome(this: TavernScene, e: Employee): { x: number; y: number } {
     const job = this.firstJob(e);
@@ -47,8 +57,8 @@ export class StaffMethods {
     }
     const home = this.staffHome(this.shopkeeper);
     this.playerChar.teleportTo(home.x, home.y);
-    // 在外采集的人不站在店里
-    for (const e of this.workforce()) if (this.isGathering(e.id)) this.staffRt.get(e.id)?.char.setVisible(false);
+    // 在外采集、闭关的人不站在店里
+    for (const e of this.workforce()) if (this.isAway(e.id)) this.staffRt.get(e.id)?.char.setVisible(false);
     // 准备阶段在修炼视图里改名册，新名单直接到法坛打坐
     if (this.view === "cultivation" && this.session !== "running") this.seatForNight();
   }
@@ -56,7 +66,7 @@ export class StaffMethods {
   /** 夜修：掌柜坐在法坛正中，伙计在身后排成一两排，都盘腿吐息。 */
   seatForNight(this: TavernScene) {
     this.workforce().forEach((e, i) => {
-      if (this.isGathering(e.id)) {
+      if (this.isAway(e.id)) {
         this.staffRt.get(e.id)?.char.setVisible(false);
         return;
       }
@@ -92,7 +102,7 @@ export class StaffMethods {
 
   /** 空闲的人按自己的工作顺序，从上往下取第一件能做的事。跑堂先传菜再领座。 */
   assignStaffWork(this: TavernScene) {
-    const team = this.workforce().filter((e) => !this.isGathering(e.id));
+    const team = this.workforce().filter((e) => !this.isAway(e.id));
     // 没人勾跑堂时人人兜底，避免客人卡在门口、菜凉在灶台上
     const noRunner = !team.some((e) => e.jobs.some((j) => j.job === "seat" && j.on));
     const jobsOf = (e: Employee) => {
@@ -145,6 +155,8 @@ export class StaffMethods {
     this.coins -= cost;
     this.displayedCoins = this.coins;
     this.candidates = this.candidates.filter((o) => o !== c);
+    // 候选人在招聘页挂着的时间不算修炼，入职才开始
+    c.cult.settledAt = Date.now();
     this.employees.push(c);
     this.rebuildStaffChars();
     this.notifyTask("hire");
@@ -163,12 +175,13 @@ export class StaffMethods {
       return;
     }
     if (e.id === SHOPKEEPER_ID) return;
-    if (this.isGathering(e.id)) {
-      this.staffNotice = `${e.name}正在采集，归队后才能辞退`;
+    if (this.isAway(e.id)) {
+      this.staffNotice = `${e.name}${this.isGathering(e.id) ? "正在采集" : "正在闭关或护法"}，回店后才能辞退`;
       this.staffNoticeGood = false;
       return;
     }
     this.employees = this.employees.filter((o) => o !== e);
+    if (this.mentee === e.id) this.mentee = null;
     this.pendingFireId = null;
     this.rebuildStaffChars();
     this.save();

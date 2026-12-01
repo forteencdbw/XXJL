@@ -33,6 +33,10 @@ export const GAME = {
     gather: 1,
     /** 当前营业倒计时（立刻打烊） */
     session: 1,
+    /** 一名员工的闭关（立刻出关见分晓） */
+    seclusion: 2,
+    /** 修炼跳时：花 jade 仙玉，立得 hours 小时的修为（按当前修炼速度） */
+    cultSkip: { jade: 1, hours: 2 },
   },
 
   /**
@@ -339,14 +343,14 @@ export const GAME = {
     /**
      * 灵根按种数分档（第 1 项 = 1 种，第 5 项 = 5 种）：
      *   weight 招聘时的出现权重；jobBonus 对口工作多算几星（火→烹饪、水→跑堂，可超过 maxStars）；
-     *   worth 工资与雇佣费的身价倍率；maxRealm 修为上限（修为子系统占位，暂不生效）
+     *   worth 工资与雇佣费的身价倍率；cultRate 修炼速度倍率（修为没有上限，资质只决定要修多久）
      */
     roots: [
-      { name: "天灵根", weight: 3, jobBonus: 3, worth: 2, maxRealm: "大乘" },
-      { name: "双灵根", weight: 12, jobBonus: 2, worth: 1.4, maxRealm: "合体" },
-      { name: "三灵根", weight: 45, jobBonus: 1, worth: 1, maxRealm: "化神" },
-      { name: "四灵根", weight: 25, jobBonus: 0, worth: 0.85, maxRealm: "元婴" },
-      { name: "杂灵根", weight: 15, jobBonus: 0, worth: 0.85, maxRealm: "金丹" },
+      { name: "天灵根", weight: 3, jobBonus: 3, worth: 2, cultRate: 3 },
+      { name: "双灵根", weight: 12, jobBonus: 2, worth: 1.4, cultRate: 2 },
+      { name: "三灵根", weight: 45, jobBonus: 1, worth: 1, cultRate: 1.4 },
+      { name: "四灵根", weight: 25, jobBonus: 0, worth: 0.85, cultRate: 1 },
+      { name: "杂灵根", weight: 15, jobBonus: 0, worth: 0.85, cultRate: 0.7 },
     ],
     /** 跑堂走路速度 = walkSpeed ÷ 耗时倍率（像素/秒）；1 星约 170，10 星约 440 */
     walkSpeed: 270,
@@ -455,19 +459,57 @@ export const GAME = {
   },
 
   /**
-   * 修为子系统（本期只占位，玩法待设计）：经营不产出修为，境界只用于在修为页只读显示。
-   * cultivation 为突破门槛（递增，首项为 0）。
+   * 境界（ADR-0023）：修为按墙钟时间增长，每名员工（含掌柜）各自修炼。
+   *   stages 层数（炼气九层，其余初期/中期/后期/圆满）；stageNeed 每层所需修为；
+   *   rate 该境界的基础修为/小时（再乘灵根 cultRate、指点、受伤）；
+   *   以下为「从上一境界突破进本境界」用：sealHours 闭关时长；baseChance 基础成功率；
+   *   guardians 最多几名护法；pill 必需的突破丹（灵石商行买）。炼气是起点，这几项不用。
+   * 节奏初稿按掌柜（双灵根 ×2）拟合：筑基约 3 天、元婴约 1 个月、渡劫约 1 年。
    */
   realms: [
-    { name: "炼气", cultivation: 0 },
-    { name: "筑基", cultivation: 30 },
-    { name: "金丹", cultivation: 80 },
-    { name: "元婴", cultivation: 160 },
-    { name: "化神", cultivation: 280 },
-    { name: "炼虚", cultivation: 450 },
-    { name: "合体", cultivation: 700 },
-    { name: "大乘", cultivation: 1000 },
+    { name: "炼气", stages: 9, stageNeed: 160, rate: 10, sealHours: 0, baseChance: 0, guardians: 0, pill: { id: "", name: "", price: 0 } },
+    { name: "筑基", stages: 4, stageNeed: 2200, rate: 20, sealHours: 2, baseChance: 0.4, guardians: 1, pill: { id: "zhuji", name: "筑基丹", price: 30 } },
+    { name: "金丹", stages: 4, stageNeed: 8600, rate: 40, sealHours: 4, baseChance: 0.35, guardians: 1, pill: { id: "jiedan", name: "结金丹", price: 80 } },
+    { name: "元婴", stages: 4, stageNeed: 32000, rate: 80, sealHours: 6, baseChance: 0.3, guardians: 2, pill: { id: "ningying", name: "凝婴丹", price: 200 } },
+    { name: "化神", stages: 4, stageNeed: 96000, rate: 160, sealHours: 8, baseChance: 0.25, guardians: 2, pill: { id: "huashen", name: "化神丹", price: 400 } },
+    { name: "炼虚", stages: 4, stageNeed: 256000, rate: 320, sealHours: 12, baseChance: 0.2, guardians: 3, pill: { id: "lianxu", name: "炼虚丹", price: 700 } },
+    { name: "合体", stages: 4, stageNeed: 640000, rate: 640, sealHours: 16, baseChance: 0.17, guardians: 3, pill: { id: "heti", name: "合体丹", price: 1000 } },
+    { name: "大乘", stages: 4, stageNeed: 1536000, rate: 1280, sealHours: 20, baseChance: 0.14, guardians: 4, pill: { id: "dacheng", name: "大乘丹", price: 1500 } },
+    { name: "渡劫", stages: 4, stageNeed: 3072000, rate: 2560, sealHours: 24, baseChance: 0.1, guardians: 5, pill: { id: "dujie", name: "渡劫丹", price: 2000 } },
   ],
+
+  /** 修炼：突破成功率各项、受伤、指点、辅助丹药。比例 0.1 = 一成。 */
+  cultivation: {
+    /**
+     * 根基加成：横轴是根基折合几层的修为（溢出修为 ÷ 本层所需），纵轴是加成；
+     * 节点之间线性，越往后越平——压一两层很划算，堆满要压很久。
+     */
+    foundationCurve: [
+      [0, 0],
+      [0.5, 0.15],
+      [1, 0.22],
+      [3, 0.3],
+      [10, 0.4],
+    ] as [number, number][],
+    /** 天时：当日五行是自己的灵根 +same ÷ 灵根种数；生自己的灵根 +same ÷ (2 × 种数)；克自己的灵根 −clash */
+    weather: { same: 0.2, clash: 0.05 },
+    /** 人和：每位护法 +perGuardian ×（1 + 护法比闭关者高几个境界 × perRealm，夹在 0.5–3 倍），合计不超过 cap */
+    guardian: { perGuardian: 0.08, perRealm: 0.5, cap: 0.25 },
+    /** 护脉丹：第 1 颗 +first，之后每颗减半；price 灵石 */
+    meridianPill: { first: 0.12, price: 15 },
+    /** 疗伤丹：立刻治好经脉受损；price 灵石 */
+    healPill: { price: 20 },
+    /** 感悟：每次突破失败 +perFail，可累加，成功后清零 */
+    insightPerFail: 0.1,
+    /**
+     * 经脉受损（失败时，严重度 = 1 − 当时成功率）：
+     *   修炼速度 ×(1 − 严重度 × slow)；突破成功率 −(insightPerFail + 严重度 × chancePenalty)，
+     *   所以扣的永远比感悟补的多；持续 闭关时长 ×(1 + 严重度 × durationFactor)。
+     */
+    injury: { slow: 0.5, chancePenalty: 0.2, durationFactor: 2 },
+    /** 指点：被掌柜指点的伙计修炼速度 ×(1 + base + 掌柜比他高几个境界 × perRealm)；伙计境界更高则无效 */
+    mentor: { base: 0.2, perRealm: 0.3 },
+  },
 
   /** 灵石商行 */
   bank: {
@@ -529,7 +571,6 @@ export function validateConfig(cfg: GameConfig): string[] {
     }
   };
   ascending(cfg.reputation.levels, "threshold", "reputation.levels");
-  ascending(cfg.realms, "cultivation", "realms");
 
   if (cfg.staff.workLines.chance > 1) errors.push("staff.workLines.chance 不能大于 1");
 
@@ -596,8 +637,22 @@ export function validateConfig(cfg: GameConfig): string[] {
     errors.push(`staff.candidateTotalStars 要在 5 到 ${st.maxStars * 5} 之间`);
   if (st.roots.length !== 5) errors.push("staff.roots 要正好 5 档（1 到 5 种灵根）");
   if (!st.roots.some((r) => r.weight > 0)) errors.push("staff.roots 至少一档 weight 大于 0");
-  for (const r of st.roots)
-    if (!cfg.realms.some((realm) => realm.name === r.maxRealm)) errors.push(`staff.roots「${r.name}」的 maxRealm 不是已有境界`);
+  for (const r of st.roots) if (r.cultRate <= 0) errors.push(`staff.roots「${r.name}」的 cultRate 要大于 0`);
+  if (cfg.realms.length !== 9) errors.push("realms 要正好 9 重（炼气到渡劫）");
+  cfg.realms.forEach((r, i) => {
+    if (r.stages < 1 || r.stageNeed <= 0 || r.rate <= 0) errors.push(`realms[${i}]「${r.name}」的 stages/stageNeed/rate 要大于 0`);
+    if (i > 0 && (r.sealHours <= 0 || !r.pill.id)) errors.push(`realms[${i}]「${r.name}」要有闭关时长和突破丹`);
+  });
+  const cu = cfg.cultivation;
+  if (cu.foundationCurve[0]?.[0] !== 0) errors.push("cultivation.foundationCurve 要从 [0, …] 开始");
+  for (let i = 1; i < cu.foundationCurve.length; i++)
+    if (cu.foundationCurve[i][0] <= cu.foundationCurve[i - 1][0]) errors.push(`cultivation.foundationCurve[${i}] 的横轴要大于上一项`);
+  // 设计要求每重都能靠准备堆满十成（不靠失败攒感悟）：按最吃亏的五行杂灵根算
+  const maxFoundation = cu.foundationCurve[cu.foundationCurve.length - 1][1];
+  cfg.realms.slice(1).forEach((r) => {
+    const max = r.baseChance + maxFoundation + cu.weather.same / 5 + cu.guardian.cap + cu.meridianPill.first * 2;
+    if (max < 1) errors.push(`realms「${r.name}」各项拉满也到不了十成（${max.toFixed(2)}），调高基础或各项上限`);
+  });
   if (st.shopkeeperRootCount < 1 || st.shopkeeperRootCount > 5) errors.push("staff.shopkeeperRootCount 要在 1 到 5 之间");
   if (st.capMax < 1 || st.capMax > 7) errors.push("staff.capMax 要在 1 到 7 之间（伙计页一屏最多放 7 人）");
   if (st.expBase < 1) errors.push("staff.expBase 至少为 1");

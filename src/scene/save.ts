@@ -28,7 +28,8 @@ export class SaveMethods {
       borrowedIds: [...this.borrowedIds],
       activeLoans: this.activeLoans,
       negativeStreak: this.negativeStreak,
-      cultivation: this.cultivation,
+      pills: this.pills,
+      mentee: this.mentee,
       day: this.day,
       ascensions: this.ascensions,
       selectedDishIds: [...this.selectedDishIds],
@@ -76,7 +77,8 @@ export class SaveMethods {
     this.borrowedIds = new Set(data.borrowedIds);
     this.activeLoans = data.activeLoans;
     this.negativeStreak = data.negativeStreak;
-    this.cultivation = data.cultivation;
+    this.pills = { ...data.pills };
+    this.mentee = data.mentee;
     this.day = data.day;
     this.ascensions = data.ascensions;
     this.selectedDishIds = new Set(data.selectedDishIds);

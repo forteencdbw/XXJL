@@ -10,6 +10,8 @@ export interface DebugActions {
   /** 在 ×1 与 ×10 之间切换时间倍速，返回新倍速。 */
   toggleSpeed: () => number;
   speed: () => number;
+  /** 全员修为往前推 hours 小时（闭关、伤势倒计时一并推进）。 */
+  skipCultivation: (hours: number) => void;
 }
 
 export function setupDebug(scene: Phaser.Scene, actions: DebugActions) {
@@ -24,6 +26,7 @@ export function setupDebug(scene: Phaser.Scene, actions: DebugActions) {
     // 跳过与倍速点完就收起面板，直接看结果
     const items: { label: string; run: () => void }[] = [
       { label: "+1000 灵石", run: () => actions.addCoins(1000) },
+      { label: "全员修炼 +24 小时", run: () => (actions.skipCultivation(24), close()) },
       { label: "跳到打烊（营业中）", run: () => (actions.skipDay(), close()) },
       { label: "切换现实时刻（本机/正午/子夜）", run: () => (actions.toggleClock(), close()) },
       { label: `时间倍速 ×${actions.speed() === 1 ? 10 : 1}`, run: () => (actions.toggleSpeed(), close()) },

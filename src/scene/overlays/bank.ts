@@ -1,5 +1,6 @@
-// 二级页面：灵石商行借贷。
+// 二级页面：灵石商行借贷与丹药。
 import { playSfx } from "../../audio";
+import { HEAL_PILL, MERIDIAN_PILL, PILL_NAMES, PILL_PRICES, breakthroughPill } from "../../cultivation";
 import { LOANS, LOAN_PERIODS } from "../../logic";
 import type { LoanDef } from "../../logic";
 import type { TavernScene } from "../TavernScene";
@@ -62,6 +63,36 @@ export class BankOverlayMethods {
       }
     });
 
+    // 丹药：掌柜与伙计各自下一境界的突破丹、护脉丹、疗伤丹（shortcut: 丹药暂由商行出售，炼丹/采集系统立项后改为游戏内产出）
+    const pills = [
+      ...new Set([...this.workforce().flatMap((e) => breakthroughPill(e.cult) ?? []), MERIDIAN_PILL, HEAL_PILL]),
+    ];
+    const top = 170 + LOANS.length * 120 + 20;
+    layer.add(this.add.text(40, top, "丹药", { fontSize: "22px", color: "#ffe6a8" }));
+    pills.forEach((id, i) => {
+      const y = top + 44 + i * 56;
+      layer.add(
+        this.add.text(50, y + 6, `${PILL_NAMES[id]} · ${PILL_PRICES[id]} 灵石（有 ${this.pills[id] ?? 0}）`, {
+          fontSize: "18px",
+          color: "#dddddd",
+        }),
+      );
+      const ok = this.coins >= PILL_PRICES[id];
+      layer.add(
+        this.add
+          .text(520, y, "购买", {
+            fontSize: "18px",
+            color: ok ? "#ffffff" : "#888888",
+            backgroundColor: ok ? "#5a4a2a" : "#3a3a3a",
+            padding: { x: 14, y: 8 },
+          })
+          .setInteractive({ useHandCursor: true })
+          .on("pointerup", () => {
+            playSfx("click");
+            this.buyPill(id);
+          }),
+      );
+    });
   }
 
   /** 灵石商行借贷：到账即加灵石，之后每回合还一期。 */

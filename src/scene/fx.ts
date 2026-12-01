@@ -6,9 +6,9 @@ import { ACTOR_Y, FLOOR_Y, SCREEN_W, XIAN_FONT } from "./constants";
 import type { TavernScene } from "./TavernScene";
 
 export class FxMethods {
-  /** 境界灵气：颜色与大小随境界、仙缘变化。 */
+  /** 境界灵气：颜色随掌柜境界（炼气→渡劫），大小随仙缘。 */
   refreshPlayerAura(this: TavernScene) {
-    const colors = [0x8ab4ff, 0x7fe8dd, 0x9fe870, 0xffd98a, 0xff9a6a, 0xc8a8ff, 0xff8ad8, 0xfff2c0];
+    const colors = [0x8ab4ff, 0x7fe8dd, 0x9fe870, 0xffd98a, 0xff9a6a, 0xc8a8ff, 0xff8ad8, 0xfff2c0, 0xffffff];
     this.playerChar?.setAura(colors[this.realmIndex()] ?? 0xfff2c0, 1 + this.ascensions * 0.12);
   }
 

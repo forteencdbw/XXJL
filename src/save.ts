@@ -1,5 +1,5 @@
 // 存档编解码（纯逻辑，不依赖 Phaser）：新档长什么样、读进来的数据怎么清洗，都只在这里。
-// 未上线前不做迁移：结构一变就升 SAVE_VERSION，旧存档与旧导出码直接作废。
+// 未上线前不做迁移：新增字段靠清洗补默认值；结构不兼容时才升 SAVE_VERSION，旧存档与旧导出码直接作废。
 import {
   DISHES,
   EMPTY_META,
@@ -10,11 +10,11 @@ import {
   STARTING_COINS,
   STARTING_JADE,
   createShopkeeper,
-  getRealmIndex,
   sanitizeEmployees,
   startingStock,
 } from "./logic";
 import type { DailyGoal, Employee, GatherAssignment, IngredientStock, MetaStats, RootElement } from "./logic";
+import { PILL_NAMES } from "./cultivation";
 import { newTaskState, sanitizeTaskState } from "./tasks";
 import type { TaskState } from "./tasks";
 
@@ -88,7 +88,10 @@ export interface SaveData {
   borrowedIds: string[];
   activeLoans: { name: string; remaining: number; periodsLeft: number }[];
   negativeStreak: number;
-  cultivation: number;
+  /** 丹药库存：丹药 id → 数量（突破丹、护脉丹、疗伤丹）。 */
+  pills: Record<string, number>;
+  /** 正在受掌柜指点的伙计 id。 */
+  mentee: number | null;
   day: number;
   ascensions: number;
   selectedDishIds: string[];
@@ -141,7 +144,8 @@ export function newSave(carry: SaveCarry = {}): SaveData {
     borrowedIds: [],
     activeLoans: [],
     negativeStreak: 0,
-    cultivation: 0,
+    pills: {},
+    mentee: null,
     day: 1,
     ascensions: carry.ascensions ?? 0,
     selectedDishIds: DISHES.filter((d) => d.unlockLevel <= 1).map((d) => d.id),
@@ -178,7 +182,6 @@ export function parseSave(raw: unknown): SaveData | null {
   const rec = (value: unknown) => (value && typeof value === "object" ? (value as Record<string, unknown>) : null);
 
   const level = Math.max(1, Math.floor(num(data.level, 1)));
-  const cultivation = count(data.cultivation);
   // 身份字段以代码为准，防止导出码把掌柜改成可辞退的伙计
   const keeper = sanitizeEmployees([data.shopkeeper])[0] ?? base.shopkeeper;
   const employees = sanitizeEmployees(data.employees);
@@ -227,7 +230,7 @@ export function parseSave(raw: unknown): SaveData | null {
         bestRevenue: count(meta.bestRevenue),
         bestServed: count(meta.bestServed),
         goalsMet: count(meta.goalsMet),
-        maxRealm: count(meta.maxRealm),
+        peakRealm: count(meta.peakRealm),
         topDays: arr(meta.topDays)
           .map(rec)
           .filter(
@@ -244,7 +247,6 @@ export function parseSave(raw: unknown): SaveData | null {
           .slice(0, 5),
       }
     : base.meta;
-  metaStats.maxRealm = Math.max(metaStats.maxRealm, getRealmIndex(cultivation));
 
   return {
     v: SAVE_VERSION,
@@ -272,7 +274,12 @@ export function parseSave(raw: unknown): SaveData | null {
       )
       .map((l) => ({ name: l.name, remaining: Math.max(0, l.remaining), periodsLeft: count(l.periodsLeft) })),
     negativeStreak: count(data.negativeStreak),
-    cultivation,
+    pills: Object.fromEntries(
+      Object.keys(PILL_NAMES)
+        .map((id) => [id, count(rec(data.pills)?.[id])] as const)
+        .filter(([, n]) => n > 0),
+    ),
+    mentee: employees.some((e) => e.id === data.mentee) ? (data.mentee as number) : null,
     day: Math.max(1, Math.floor(num(data.day, 1))),
     ascensions: count(data.ascensions),
     selectedDishIds: strings(data.selectedDishIds),

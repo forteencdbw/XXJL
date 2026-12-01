@@ -28,6 +28,7 @@ import { MenuOverlayMethods } from "./overlays/menu";
 import { BuildOverlayMethods } from "./overlays/build";
 import { StaffOverlayMethods } from "./overlays/staff";
 import { CultivationOverlayMethods } from "./overlays/cultivation";
+import { CultivationMethods } from "./cultivation";
 import { SettingsOverlayMethods } from "./overlays/settings";
 import { BankOverlayMethods } from "./overlays/bank";
 import { SettlementOverlayMethods } from "./overlays/settlement";
@@ -87,7 +88,17 @@ export class TavernScene extends Phaser.Scene {
   /** 第一次点「辞退」只变成「确认辞退」，防误触。 */
   pendingFireId: number | null = null;
   chronicleLines: string[] = [];
-  cultivation = 0;
+  /** 丹药库存与受掌柜指点的伙计（修炼，见 scene/cultivation.ts）。 */
+  pills: Record<string, number> = {};
+  mentee: number | null = null;
+  /** 修为页：正在看谁的详情（null = 列表）；修为显示单位；上次结算修为的时刻。 */
+  cultivationFocus: number | null = null;
+  cultRatePerSecond = false;
+  cultTickAt = 0;
+  cultivationOverlayLayer: Phaser.GameObjects.Container | null = null;
+  /** 修为详情页里护法与护脉丹的待选项（发起闭关前）。 */
+  cultGuardians: number[] = [];
+  cultMeridianPills = 0;
   /** 修仙界对本店的长期印象；服务客人累积，流失客人回退。 */
   reputation = 0;
   repGainedToday = 0;
@@ -358,6 +369,18 @@ export class TavernScene extends Phaser.Scene {
             return this.timeSpeed;
           },
           speed: () => this.timeSpeed,
+          skipCultivation: (hours) => {
+            const ms = hours * 3_600_000;
+            for (const e of this.workforce()) {
+              const c = e.cult;
+              c.settledAt -= ms;
+              if (c.seclusion) c.seclusion.endsAt -= ms;
+              if (c.injury) c.injury.until -= ms;
+            }
+            this.tickCultivation(true);
+            this.save();
+            this.showHint(`全员修炼 +${hours} 小时`);
+          },
         }),
       );
     }
@@ -376,6 +399,8 @@ export class TavernScene extends Phaser.Scene {
     this.refreshTodayWeather();
     // 采集冷却走现实时间，与营业、页面都无关
     this.tickGathering();
+    // 修为同样走墙钟：每秒结算，闭关到期出关
+    this.tickCultivation();
     // 状态类任务（等级/楼层/声望）每帧补账
     this.syncActiveTask();
     // 营业是后台进程：不管玩家在看主界面、修炼还是子系统页，都照常推进
@@ -396,8 +421,8 @@ export class TavernScene extends Phaser.Scene {
 }
 
 // 方法按功能分散在各文件（见 src/ARCHITECTURE.md），这里合并进 TavernScene 的类型与原型。
-export interface TavernScene extends TextureMethods, TitleMethods, HomeMethods, SaveMethods, WorldMethods, UiMethods, FloorMethods, HudMethods, SessionMethods, ProductionMethods, StaffMethods, PatronMethods, RuleMethods, FxMethods, AmbientMethods, FocusMethods, MenuOverlayMethods, BuildOverlayMethods, StaffOverlayMethods, CultivationOverlayMethods, SettingsOverlayMethods, BankOverlayMethods, SettlementOverlayMethods, InfoOverlayMethods, GatheringOverlayMethods, WarehouseOverlayMethods, TaskMethods {}
-for (const mixin of [TextureMethods, TitleMethods, HomeMethods, SaveMethods, WorldMethods, UiMethods, FloorMethods, HudMethods, SessionMethods, ProductionMethods, StaffMethods, PatronMethods, RuleMethods, FxMethods, AmbientMethods, FocusMethods, MenuOverlayMethods, BuildOverlayMethods, StaffOverlayMethods, CultivationOverlayMethods, SettingsOverlayMethods, BankOverlayMethods, SettlementOverlayMethods, InfoOverlayMethods, GatheringOverlayMethods, WarehouseOverlayMethods, TaskMethods]) {
+export interface TavernScene extends TextureMethods, TitleMethods, HomeMethods, SaveMethods, WorldMethods, UiMethods, FloorMethods, HudMethods, SessionMethods, ProductionMethods, StaffMethods, PatronMethods, RuleMethods, FxMethods, AmbientMethods, FocusMethods, MenuOverlayMethods, BuildOverlayMethods, StaffOverlayMethods, CultivationOverlayMethods, SettingsOverlayMethods, BankOverlayMethods, SettlementOverlayMethods, InfoOverlayMethods, GatheringOverlayMethods, WarehouseOverlayMethods, TaskMethods, CultivationMethods {}
+for (const mixin of [TextureMethods, TitleMethods, HomeMethods, SaveMethods, WorldMethods, UiMethods, FloorMethods, HudMethods, SessionMethods, ProductionMethods, StaffMethods, PatronMethods, RuleMethods, FxMethods, AmbientMethods, FocusMethods, MenuOverlayMethods, BuildOverlayMethods, StaffOverlayMethods, CultivationOverlayMethods, SettingsOverlayMethods, BankOverlayMethods, SettlementOverlayMethods, InfoOverlayMethods, GatheringOverlayMethods, WarehouseOverlayMethods, TaskMethods, CultivationMethods]) {
   for (const name of Object.getOwnPropertyNames(mixin.prototype)) {
     if (name === "constructor") continue;
     // 两个文件定义了同名方法会互相覆盖，启动时直接报错
