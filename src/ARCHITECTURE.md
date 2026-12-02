@@ -39,7 +39,7 @@ Phaser 3 + TypeScript 竖屏经营游戏。领域词汇见根目录 `GLOSSARY.md
 | 雅座/排队食客/存档结构等类型 | `scene/types.ts` |
 | 小人外观、动画、气泡、走路 | `scene/Character.ts` |
 | 营业倒计时、后台推进、硬停、延后结算（工资/还贷/目标/欠债天数）、主界面/营业/修炼视图切换、现实天色 | `scene/session.ts` |
-| 主界面门面与【营业】【修炼】【采集】入口卡 | `scene/home.ts` |
+| 主界面门面图与【营业】【修炼】【采集】小木牌入口（底图在 `scene/textures.ts` 的 `ensureHubTexture`） | `scene/home.ts` |
 | 员工（含掌柜）领座、烹饪、传菜的走路与动画（雅座状态切换调 `src/booth.ts`） | `scene/production.ts` |
 | 员工派活顺序、站位、夜修打坐座位、成长、雇佣/辞退/工资 | `scene/staff.ts` |
 | 任务进度记账、任务页、主界面任务小条、领取奖励 | `scene/tasks.ts`（各系统的 `notifyTask` 调用点在对应文件里） |

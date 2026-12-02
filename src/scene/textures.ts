@@ -645,6 +645,137 @@ export class TextureMethods {
     tex.setFilter(Phaser.Textures.FilterMode.NEAREST);
   }
 
+
+  /**
+   * 主界面底图：360×640 水墨像素，2× 最近邻放大。天空留空，交给全局天色、日月与星；
+   * 云海、灯影、法坛灵环、草木灵光等动态层在 scene/home.ts 里叠加。
+   */
+  ensureHubTexture(this: TavernScene) {
+    if (this.textures.exists("ink-hub")) return;
+    const W = 360;
+    const H = 640;
+    const tex = this.textures.createCanvas("ink-hub", W, H);
+    if (!tex) return;
+    const c = tex.getContext();
+    const px = (x: number, y: number, w: number, h: number, col: string) => {
+      c.fillStyle = col;
+      c.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+    };
+    const speck = (x: number, y: number, n: number, w: number, h: number, cols: string[]) => {
+      for (let i = 0; i < n; i++) px(x + Math.random() * w, y + Math.random() * h, 1, 1, cols[Math.floor(Math.random() * cols.length)]);
+    };
+
+    // 远山：三层淡墨，越远越浅，山脚用浅雾与底色衔接
+    pixelPoly(c, [[-20, 352], [40, 284], [120, 336], [180, 302], [240, 340], [300, 288], [380, 352]], "#6b7f96");
+    speck(0, 300, 420, W, 60, ["#748898", "#5e7288", "#7e92a4"]);
+    pixelPoly(c, [[-20, 384], [70, 320], [150, 364], [230, 330], [320, 378], [380, 364]], "#4c6078");
+    speck(0, 336, 300, W, 50, ["#546880", "#445870"]);
+    pixelPoly(c, [[-20, 420], [90, 372], [190, 410], [280, 380], [380, 414]], "#37495e");
+    // 山脊松影
+    for (const [tx, ty, s2] of [[70, 320, 1], [96, 344, 0.8], [214, 336, 1], [242, 350, 0.7], [316, 386, 0.8]] as const) {
+      px(tx, ty - 14 * s2, 2, 14 * s2, "#2c3e52");
+      for (let k = 0; k < 3; k++) px(tx - 3 - k * 2, ty - 10 + k * 4, 8 + k * 4, 2, "#2c3e52");
+    }
+    // 山脚雾气与飞鸟
+    speck(0, 376, 260, W, 26, ["#8a9cae", "#7a8ca0", "#6a7e94"]);
+    for (const [bx, by] of [[250, 300], [258, 296], [266, 302], [300, 330]] as const) px(bx, by, 3, 1, "#3a4a5e");
+
+    // 左后山：石阶上台，台上一座法坛（修炼地）
+    pixelPoly(c, [[-10, 520], [30, 400], [96, 388], [120, 460], [96, 530]], "#2c3c50", "#3a4c60");
+    for (let i = 0; i < 9; i++) px(34 + i * 5, 512 - i * 12, 9, 2, i % 2 ? "#455872" : "#3a4a5e");
+    px(52, 392, 34, 5, "#4a5c70");
+    px(58, 384, 22, 8, "#566a80");
+    px(64, 378, 10, 6, "#6a7e92");
+    speck(70, 366, 26, 20, 14, ["#5a6a5a", "#7a8a6a", "#3e4e44"]);
+
+    // 右侧竹林与药圃（采集地）
+    for (const [bx, top] of [[286, 372], [300, 352], [316, 384], [332, 362], [346, 394]] as const) {
+      px(bx, top, 3, 176, "#0f1a13");
+      for (let k = 0; k < 4; k++) {
+        px(bx - 7, top + 18 + k * 34, 16, 2, "#17251a");
+        px(bx - 9, top + 24 + k * 34, 8, 1, "#1d2e20");
+      }
+    }
+    speck(280, 470, 90, 70, 46, ["#1a2a1c", "#22361f", "#2c4426"]);
+    speck(300, 508, 40, 50, 14, ["#3a6a4a", "#5a8a5a", "#2c5038"]);
+
+    // 侧屋（仓库/营造的暗示），半掩在竹影后
+    px(268, 462, 46, 46, "#3a2c1e");
+    pixelPoly(c, [[262, 464], [291, 440], [320, 464]], "#4a3424");
+    px(284, 484, 14, 24, "#1a120c");
+    px(272, 470, 8, 8, "#7a5a3a");
+
+    // 酒楼门面
+    px(92, 430, 176, 96, "#241610");
+    pixelPoly(c, [[80, 432], [180, 366], [280, 432]], "#3a1a14");
+    px(84, 430, 192, 4, "#7a2f22");
+    px(168, 362, 24, 5, "#5a241a");
+    // 匾额
+    px(146, 380, 68, 18, "#2a1a10");
+    px(148, 382, 64, 14, "#3e2a16");
+    // 门与窗
+    px(166, 470, 32, 56, "#1a120c");
+    px(170, 476, 24, 28, "#ffb060");
+    px(110, 452, 40, 32, "#ffb060");
+    px(112, 454, 16, 12, "#ffd98a");
+    px(210, 452, 40, 32, "#ffb060");
+    px(218, 454, 16, 12, "#ffd98a");
+    for (const wx of [110, 210] as const) {
+      px(wx, 452, 40, 2, "#2a1a10");
+      px(wx, 466, 40, 2, "#2a1a10");
+      px(wx + 19, 452, 2, 32, "#2a1a10");
+    }
+    // 灯笼（动态光晕叠在上面）
+    for (const lx of [100, 262] as const) {
+      px(lx, 434, 1, 10, "#2a1a10");
+      px(lx - 5, 444, 11, 14, "#ff5c3c");
+      px(lx - 3, 447, 7, 8, "#ff8a5c");
+      px(lx - 6, 458, 13, 2, "#d9b45a");
+    }
+    // 门口两个人影（伙计暗示）
+    px(146, 498, 6, 24, "#0d0a08");
+    px(144, 488, 9, 9, "#141010");
+    px(214, 500, 6, 22, "#0d0a08");
+    px(212, 490, 9, 9, "#141010");
+
+    // 前景石阶、地面与门前空地
+    px(0, 526, W, 114, "#080d13");
+    speck(0, 526, 900, W, 114, ["#0a1017", "#0d141c", "#111a24"]);
+    px(150, 520, 60, 5, "#2a2018");
+    px(142, 526, 76, 5, "#2a2018");
+    px(134, 532, 92, 6, "#231a12");
+    // 空地小径
+    speck(120, 540, 160, 120, 30, ["#141c14", "#101710"]);
+    // 猫与扫帚
+    px(244, 548, 12, 6, "#1a1512");
+    px(254, 544, 5, 5, "#1a1512");
+    px(120, 534, 2, 20, "#3a2a1a");
+    px(116, 554, 10, 2, "#4a3420");
+    // 草与灯下的暖光痕迹
+    speck(0, 550, 240, W, 50, ["#121a12", "#0e1610", "#172016"]);
+
+    tex.refresh();
+    tex.setFilter(Phaser.Textures.FilterMode.NEAREST);
+  }
+
+  /** 云海的一片：透明底上的稀疏横向云絮，给主界面做缓慢漂移的云带。 */
+  ensureHubCloudTexture(this: TavernScene) {
+    if (this.textures.exists("hub-cloud")) return;
+    const W = 360;
+    const H = 44;
+    const tex = this.textures.createCanvas("hub-cloud", W, H);
+    if (!tex) return;
+    const c = tex.getContext();
+    for (let i = 0; i < 900; i++) {
+      const x = Math.random() * W;
+      const y = 22 + Math.sin((x / W) * Math.PI * 4) * 12 + (Math.random() - 0.5) * 12;
+      c.fillStyle = Math.random() > 0.65 ? "#5a6a80" : "#46586c";
+      c.fillRect(Math.round(x), Math.round(y), Math.random() > 0.5 ? 2 : 1, 1);
+    }
+    tex.refresh();
+    tex.setFilter(Phaser.Textures.FilterMode.NEAREST);
+  }
+
   /** 营业内景的像素底：墙、窗、挂画、后柜、灶台、门与地面。 */
   ensureInkInteriorTexture(this: TavernScene) {
     if (this.textures.exists("ink-interior")) return;

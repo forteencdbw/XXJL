@@ -233,6 +233,8 @@ export class TavernScene extends Phaser.Scene {
   cultivationHomeButton!: TapText;
   /** 主界面的门面与三张入口卡。 */
   homeFacade?: Phaser.GameObjects.Container;
+  /** 小木牌上的金钉（不属于容器，单独跟随显隐）。 */
+  homeDecor: Phaser.GameObjects.Graphics[] = [];
   homeOpenCard!: Phaser.GameObjects.Rectangle;
   homeOpenTitle!: Phaser.GameObjects.Text;
   homeOpenSub!: Phaser.GameObjects.Text;
@@ -294,6 +296,8 @@ export class TavernScene extends Phaser.Scene {
     this.ensurePaperTextures();
     this.ensureDishTexture();
     this.ensureInkTitleTexture();
+    this.ensureHubTexture();
+    this.ensureHubCloudTexture();
     this.ensureClosedInkTexture();
     this.ensureInkInteriorTexture();
     this.booths = this.desiredFloors().map((floor) => createBooth(floor));

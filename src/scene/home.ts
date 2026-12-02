@@ -1,97 +1,115 @@
-// 主界面：酒楼门面 + 【营业】【修炼】两张入口卡；营业状态与倒计时写在卡上。
+// 主界面：程序生成的东方韵味底图（门面、后山法坛、竹林药圃），小木牌入口贴在景里。
 import Phaser from "phaser";
 import { playSfx } from "../audio";
+import { stageName } from "../cultivation";
 import { formatCountdown, GATHER_COOLDOWN_MS, getSessionDurationMs } from "../logic";
-import { SCREEN_W, XIAN_FONT } from "./constants";
+import { XIAN_FONT } from "./constants";
 import type { TavernScene } from "./TavernScene";
 
 export class HomeMethods {
   buildHomeView(this: TavernScene) {
     const layer = this.add.container(0, 0).setScrollFactor(0).setDepth(0.3);
-    const g = this.add.graphics();
-    // 远山，给门面一点纵深
-    g.fillStyle(0x12202e, 0.85);
-    g.fillTriangle(-40, 1080, 170, 820, 380, 1080);
-    g.fillTriangle(280, 1080, 500, 790, 760, 1080);
-    // 地面与台阶
-    g.fillStyle(0x0a0f18, 1);
-    g.fillRect(0, 1050, SCREEN_W, 30);
-    g.fillStyle(0x2a2018, 1);
-    g.fillRect(296, 1042, 128, 10);
-    g.fillRect(312, 1032, 96, 10);
-    // 酒楼门面
-    g.fillStyle(0x241610, 1);
-    g.fillRect(150, 850, 420, 200);
-    g.fillStyle(0x3a1a14, 1);
-    g.fillTriangle(118, 852, 602, 852, 360, 740);
-    g.lineStyle(4, 0x7a2f22, 1);
-    g.lineBetween(126, 852, 594, 852);
-    g.fillStyle(0x5a241a, 1);
-    g.fillRect(300, 738, 120, 8);
-    // 两侧窗与门内暖光
-    for (const wx of [208, 432]) {
-      g.fillStyle(0xffb060, 0.92);
-      g.fillRect(wx, 892, 80, 64);
-      g.fillStyle(0xffd98a, 0.5);
-      g.fillRect(wx + 6, 898, 30, 24);
-      g.lineStyle(3, 0x2a1a10, 1);
-      g.strokeRect(wx, 892, 80, 64);
-      g.lineBetween(wx + 40, 892, wx + 40, 956);
-      g.lineBetween(wx, 924, wx + 80, 924);
+
+    // 两层云海：先于底图加入，压在远山与楼顶之间的天际线上
+    const cloud = (y: number, alpha: number, speed: number, scale: number) => {
+      const band = this.add
+        .tileSprite(360, y, 760, 88, "hub-cloud")
+        .setTileScale(scale, scale)
+        .setAlpha(alpha);
+      this.tweens.add({ targets: band, tilePositionX: 360, duration: speed, repeat: -1 });
+      layer.add(band);
+    };
+    cloud(460, 0.22, 130_000, 1.2);
+    cloud(596, 0.45, 70_000, 2);
+    cloud(688, 0.32, 110_000, 1.5);
+
+    layer.add(this.add.image(360, 640, "ink-hub").setScale(2));
+
+    // 门前灯笼的光晕在呼吸
+    for (const lx of [200, 524]) {
+      const glow = this.add
+        .image(lx, 900, "soft-glow")
+        .setTint(0xff7a4a)
+        .setAlpha(0.12)
+        .setScale(0.5)
+        .setBlendMode(Phaser.BlendModes.ADD);
+      layer.add(glow);
+      this.tweens.add({ targets: glow, alpha: 0.26, duration: 1600, yoyo: true, repeat: -1, ease: "Sine.easeInOut", delay: lx });
     }
-    g.fillStyle(0x1a120c, 1);
-    g.fillRect(330, 940, 60, 110);
-    g.fillStyle(0xffb060, 0.65);
-    g.fillRect(338, 950, 44, 52);
-    g.lineStyle(3, 0x2a1a10, 1);
-    g.strokeRect(330, 940, 60, 110);
-    // 门前灯笼
-    for (const lx of [188, 532]) {
-      g.fillStyle(0x2a1a10, 1);
-      g.fillRect(lx - 1, 850, 2, 22);
-      g.fillStyle(0xff5c3c, 1);
-      g.fillEllipse(lx, 886, 26, 36);
-      g.fillStyle(0xd9b45a, 1);
-      g.fillRect(lx - 10, 902, 20, 4);
+    // 窗内火光
+    for (const wx of [260, 460]) {
+      const glow = this.add
+        .image(wx, 936, "soft-glow")
+        .setTint(0xffb060)
+        .setAlpha(0.08)
+        .setScale(0.7)
+        .setBlendMode(Phaser.BlendModes.ADD);
+      layer.add(glow);
+      this.tweens.add({ targets: glow, alpha: 0.16, duration: 2400, yoyo: true, repeat: -1, ease: "Sine.easeInOut" });
     }
-    layer.add(g);
+
+    // 后山法坛的灵环缓慢旋转
+    const ring = this.add.container(138, 758);
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      ring.add(this.add.circle(Math.cos(a) * 18, Math.sin(a) * 8, i % 2 ? 1 : 2, 0x9ff4ea, i % 2 ? 0.4 : 0.8));
+    }
+    this.tweens.add({ targets: ring, angle: 360, duration: 16_000, repeat: -1 });
+    layer.add(ring);
+
+    // 法坛与药圃的灵光（常驻的点，呼吸明灭）
+    for (const [x, y, col] of [
+      [126, 748, 0x9ff4ea],
+      [150, 762, 0xc8e8ff],
+      [138, 744, 0xffffff],
+      [596, 1012, 0x9fe870],
+      [636, 1020, 0xb8ff9a],
+      [566, 1026, 0x8ad870],
+    ] as const) {
+      const dot = this.add.circle(x, y, Phaser.Math.Between(1, 2), col, 0.8);
+      layer.add(dot);
+      this.tweens.add({
+        targets: dot,
+        y: y - Phaser.Math.Between(8, 18),
+        alpha: 0.15,
+        duration: Phaser.Math.Between(1800, 3200),
+        yoyo: true,
+        repeat: -1,
+        delay: Phaser.Math.Between(0, 1200),
+        ease: "Sine.easeInOut",
+      });
+    }
+
+    // 匾额与题字：文字留在场景里保证清晰，底图只画木框
     layer.add(
       this.add
-        .image(360, 886, "soft-glow")
-        .setTint(0xff9a4a)
-        .setAlpha(0.16)
-        .setScale(1.6)
-        .setBlendMode(Phaser.BlendModes.ADD),
-    );
-    layer.add(
-      this.add
-        .text(360, 866, "灵膳楼", {
-          fontSize: "30px",
+        .text(360, 780, "灵膳楼", {
+          fontSize: "22px",
           color: "#ffe6a8",
           stroke: "#241506",
-          strokeThickness: 5,
-          fontFamily: XIAN_FONT,
-        })
-        .setOrigin(0.5)
-        .setLetterSpacing(8),
-    );
-    layer.add(
-      this.add
-        .text(360, 1018, "一炉烟火 · 半盏仙途", {
-          fontSize: "16px",
-          color: "#8a7a62",
+          strokeThickness: 3,
           fontFamily: XIAN_FONT,
         })
         .setOrigin(0.5)
         .setLetterSpacing(3),
     );
+    layer.add(
+      this.add
+        .text(360, 1042, "一炉烟火 · 半盏仙途", {
+          fontSize: "14px",
+          color: "#8a7a62",
+          fontFamily: XIAN_FONT,
+        })
+        .setOrigin(0.5)
+        .setLetterSpacing(2),
+    );
     this.homeFacade = layer;
 
-    // 两张入口卡单独建：容器 + scrollFactor(0) 会让命中区按世界坐标偏移
-    const makeCard = (y: number, title: string, onClick: () => void, height = 140) => {
+    // 小木牌单独建：容器 + scrollFactor(0) 会让命中区按世界坐标偏移
+    const makePlaque = (x: number, y: number, title: string, subY: number, onClick: () => void) => {
       const card = this.add
-        .rectangle(360, y, 460, height, 0x0d0a08, 0.94)
-        .setStrokeStyle(2, 0xd9b45a, 0.8)
+        .rectangle(x, y, 116, 50, 0x0d0a08, 0.9)
+        .setStrokeStyle(2, 0xb8422a, 0.9)
         .setScrollFactor(0)
         .setDepth(31)
         .setInteractive({ useHandCursor: true })
@@ -99,50 +117,56 @@ export class HomeMethods {
           playSfx("click");
           onClick();
         });
+      // 四角金钉
+      const studs = this.add.graphics().setScrollFactor(0).setDepth(31.5);
+      studs.fillStyle(0xd9b45a, 0.9);
+      for (const [dx, dy] of [[-50, -18], [50, -18], [-50, 18], [50, 18]] as const)
+        studs.fillRect(x + dx - 1, y + dy - 1, 3, 3);
       const titleText = this.add
-        .text(360, y - height / 2 + 28, title, {
-          fontSize: "38px",
-          color: "#ffe6a8",
-          fontFamily: XIAN_FONT,
-        })
+        .text(x, y, title, { fontSize: "22px", color: "#ffe6a8", fontFamily: XIAN_FONT })
         .setOrigin(0.5)
         .setScrollFactor(0)
         .setDepth(32);
       const sub = this.add
-        .text(360, y + height / 2 - 40, "", {
-          fontSize: "19px",
-          color: "#c8b8a0",
+        .text(x, subY, "", {
+          fontSize: "14px",
+          color: "#ffffff",
           fontFamily: XIAN_FONT,
           align: "center",
-          wordWrap: { width: 420 },
-          lineSpacing: 6,
+          stroke: "#0a1017",
+          strokeThickness: 3,
         })
-        .setOrigin(0.5)
+        .setOrigin(0.5, 0)
         .setScrollFactor(0)
         .setDepth(32);
-      return { card, titleText, sub };
+      return { card, titleText, sub, studs };
     };
 
-    const open = makeCard(360, "营业", () => this.onHomeOpen(), 140);
+    const open = makePlaque(364, 902, "营业", 934, () => this.onHomeOpen());
     this.homeOpenCard = open.card;
     this.homeOpenTitle = open.titleText;
     this.homeOpenSub = open.sub;
 
-    const cultivation = makeCard(530, "修炼", () => this.enterCultivationView(), 120);
+    const cultivation = makePlaque(84, 872, "修炼", 904, () => this.enterCultivationView());
     this.homeCultivationCard = cultivation.card;
     this.homeCultivationTitle = cultivation.titleText;
     this.homeCultivationSub = cultivation.sub;
-    this.homeCultivationSub.setText("法坛打坐 · 随时进出");
 
-    const gather = makeCard(680, "采集", () => {
-      this.notifyTask("open_gather");
-      this.gatheringSpot = null;
-      this.buildGatheringOverlay();
-    }, 120);
+    const gather = makePlaque(
+      650,
+      942,
+      "采集",
+      974,
+      () => {
+        this.notifyTask("open_gather");
+        this.gatheringSpot = null;
+        this.buildGatheringOverlay();
+      },
+    );
     this.homeGatherCard = gather.card;
     this.homeGatherTitle = gather.titleText;
     this.homeGatherSub = gather.sub;
-    this.homeGatherSub.setText("派伙计采食材 · 现实时间冷却");
+    this.homeDecor = [open.studs, cultivation.studs, gather.studs];
 
     // 右上角任务小条：一行指路，点开全屏任务页。
     // 底框固定大小可点，文字只负责显示——Text 每次换文案会留下旧的命中区。
@@ -181,25 +205,24 @@ export class HomeMethods {
   refreshHomeCards(this: TavernScene) {
     if (this.session === "running") {
       const remaining = Math.max(0, getSessionDurationMs() - (this.time.now - this.sessionStartedAt));
-      this.homeOpenSub.setText(
-        `营业中 · 剩余 ${formatCountdown(remaining)}\n收入 ${this.sessionRevenue} 灵石 · 排队 ${this.queue.length} 人`,
-      );
+      this.homeOpenSub.setText(`营业中 · 剩 ${formatCountdown(remaining)}`);
       this.homeOpenSub.setColor("#a8d8b0");
     } else if (this.session === "ended") {
-      this.homeOpenSub.setText("营业结束 · 点击结算");
+      this.homeOpenSub.setText("已打烊 · 点击结算");
       this.homeOpenSub.setColor("#ffd98a");
     } else {
-      this.homeOpenSub.setText(`第 ${this.day} 日 · 点击开业`);
+      this.homeOpenSub.setText(`第 ${this.day} 日 · 开业`);
       this.homeOpenSub.setColor("#c8b8a0");
     }
-    // 采集卡：有几人在外、最近一位多久归队
+    this.homeCultivationSub.setText(`掌柜 ${stageName(this.shopkeeper.cult)}`);
+    // 采集牌：有几人在外、最近一位多久归队
     const active = Object.values(this.gathering);
     if (active.length === 0) {
-      this.homeGatherSub.setText("派伙计采食材 · 现实时间冷却");
+      this.homeGatherSub.setText("派伙计采药");
       this.homeGatherSub.setColor("#c8b8a0");
     } else {
       const soonest = Math.min(...active.map((g) => g.startedAt + GATHER_COOLDOWN_MS - Date.now()));
-      this.homeGatherSub.setText(`采集中 ${active.length}/3 · 最近 ${formatCountdown(Math.max(0, soonest))} 归队`);
+      this.homeGatherSub.setText(`在外 ${active.length}/3 · ${formatCountdown(Math.max(0, soonest))}`);
       this.homeGatherSub.setColor("#a8d8b0");
     }
   }
@@ -216,6 +239,7 @@ export class HomeMethods {
       this.homeGatherCard,
       this.homeGatherTitle,
       this.homeGatherSub,
+      ...this.homeDecor,
     ]) {
       obj.setVisible(visible);
       if (obj.input) obj.input.enabled = visible;
