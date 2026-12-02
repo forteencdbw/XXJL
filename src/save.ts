@@ -183,7 +183,7 @@ export function parseSave(raw: unknown): SaveData | null {
 
   const level = Math.max(1, Math.floor(num(data.level, 1)));
   // 身份字段以代码为准，防止导出码把掌柜改成可辞退的伙计
-  const keeper = sanitizeEmployees([data.shopkeeper])[0] ?? base.shopkeeper;
+  const keeper = sanitizeEmployees([data.shopkeeper], 0)[0] ?? base.shopkeeper;
   const employees = sanitizeEmployees(data.employees);
   const candidates = sanitizeEmployees(data.candidates);
   const maxId = Math.max(0, ...[...employees, ...candidates].map((e) => e.id));

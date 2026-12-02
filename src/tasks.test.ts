@@ -30,8 +30,8 @@ describe("主线任务", () => {
 
   it("状态类用当前值覆盖，提前满足也能立刻领取", () => {
     const s = newTaskState();
-    // 走到第 7 条（Lv2）
-    for (let i = 0; i < 6; i++) {
+    // 一路领到「升堂」（Lv2）
+    while (s.activeId && s.activeId !== "level_two") {
       s.progress = TASKS.find((t) => t.id === s.activeId)!.objective.target;
       claimTask(s);
     }
@@ -65,7 +65,7 @@ describe("主线任务", () => {
       completed: ["open_shop", "open_shop", "bad", "first_order"],
     });
     expect(s.completed).toEqual(["open_shop", "first_order"]);
-    expect(s.activeId).toBe("gather_food");
+    expect(s.activeId).toBe(TASKS[TASKS.findIndex((t) => t.id === "first_order") + 1].id);
     // 原进度 99 夹到目标值，说明已是可领取状态
     expect(s.progress).toBe(1);
   });

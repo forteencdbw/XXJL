@@ -8,6 +8,10 @@
 //  比例 0.5 = 50%。颜色、动画、坐标等纯表现数值不在这里。
 // ============================================================
 
+/** 万、亿：境界修为动辄上亿，写成 40 * W 更好读。 */
+const W = 10_000;
+const Y = 100_000_000;
+
 export const GAME = {
   /** 新档开局 */
   start: {
@@ -35,7 +39,7 @@ export const GAME = {
     session: 1,
     /** 一名员工的闭关（立刻出关见分晓） */
     seclusion: 2,
-    /** 修炼跳时：花 jade 仙玉，立得 hours 小时的修为（按当前修炼速度） */
+    /** 修炼跳时：花 jade 仙玉，立得 hours 小时的修为（按当前修炼速度）；卡在瓶颈时转成根基 */
     cultSkip: { jade: 1, hours: 2 },
   },
 
@@ -57,7 +61,14 @@ export const GAME = {
       title: "第一单",
       desc: "客人入座后，掌勺做菜、跑堂传菜，吃完结账就算服务一位。",
       objective: { kind: "serve", text: "服务客人", target: 1 },
-      reward: { coins: 10, ingredients: { lingshu: 2 } },
+      reward: { coins: 10, ingredients: { lingshu: 2 }, pills: { yinqi: 1 } },
+    },
+    {
+      id: "yinqi",
+      title: "引气入体",
+      desc: "掌柜的修为随时间自己涨。去【修炼】→「修为」看掌柜：引气修满后，服引气丹闭关突破，踏入炼气。",
+      objective: { kind: "realm", text: "掌柜突破至炼气", target: 1 },
+      reward: { coins: 10, pills: { zhuji: 1, humai: 1 } },
     },
     {
       id: "gather_food",
@@ -459,23 +470,33 @@ export const GAME = {
   },
 
   /**
-   * 境界（ADR-0023）：修为按墙钟时间增长，每名员工（含掌柜）各自修炼。
-   *   stages 层数（炼气九层，其余初期/中期/后期/圆满）；stageNeed 每层所需修为；
-   *   rate 该境界的基础修为/小时（再乘灵根 cultRate、指点、受伤）；
-   *   以下为「从上一境界突破进本境界」用：sealHours 闭关时长；baseChance 基础成功率；
-   *   guardians 最多几名护法；pill 必需的突破丹（灵石商行买）。炼气是起点，这几项不用。
-   * 节奏初稿按掌柜（双灵根 ×2）拟合：筑基约 3 天、元婴约 1 个月、渡劫约 1 年。
+   * 境界（ADR-0023、ADR-0024）：修为按墙钟时间增长，每名员工（含掌柜）各自修炼。
+   *   stageNeeds 每层所需修为（层数 = 项数），同一境界前薄后厚；
+   *   rate 该境界的基础修为/分钟（再乘灵根 cultRate、指点、受伤）；
+   *   以下为「从上一境界突破进本境界」用：sealMinutes 闭关时长；baseChance 基础成功率；
+   *   guardians 最多几名护法；pill 必需的突破丹。引气是起点，这几项不用。
+   * 引气是只有掌柜走的序章（约 3 分钟）。节奏按掌柜（双灵根 ×2）拟合：
+   *   炼气一层 1 分钟、二层 3 分钟、三层 10 分钟……九层修满约 72 小时；之后每重约 9 到 100 天，渡劫约 1 年。
    */
   realms: [
-    { name: "炼气", stages: 9, stageNeed: 160, rate: 10, sealHours: 0, baseChance: 0, guardians: 0, pill: { id: "", name: "", price: 0 } },
-    { name: "筑基", stages: 4, stageNeed: 2200, rate: 20, sealHours: 2, baseChance: 0.4, guardians: 1, pill: { id: "zhuji", name: "筑基丹", price: 30 } },
-    { name: "金丹", stages: 4, stageNeed: 8600, rate: 40, sealHours: 4, baseChance: 0.35, guardians: 1, pill: { id: "jiedan", name: "结金丹", price: 80 } },
-    { name: "元婴", stages: 4, stageNeed: 32000, rate: 80, sealHours: 6, baseChance: 0.3, guardians: 2, pill: { id: "ningying", name: "凝婴丹", price: 200 } },
-    { name: "化神", stages: 4, stageNeed: 96000, rate: 160, sealHours: 8, baseChance: 0.25, guardians: 2, pill: { id: "huashen", name: "化神丹", price: 400 } },
-    { name: "炼虚", stages: 4, stageNeed: 256000, rate: 320, sealHours: 12, baseChance: 0.2, guardians: 3, pill: { id: "lianxu", name: "炼虚丹", price: 700 } },
-    { name: "合体", stages: 4, stageNeed: 640000, rate: 640, sealHours: 16, baseChance: 0.17, guardians: 3, pill: { id: "heti", name: "合体丹", price: 1000 } },
-    { name: "大乘", stages: 4, stageNeed: 1536000, rate: 1280, sealHours: 20, baseChance: 0.14, guardians: 4, pill: { id: "dacheng", name: "大乘丹", price: 1500 } },
-    { name: "渡劫", stages: 4, stageNeed: 3072000, rate: 2560, sealHours: 24, baseChance: 0.1, guardians: 5, pill: { id: "dujie", name: "渡劫丹", price: 2000 } },
+    { name: "引气", stageNeeds: [360], rate: 60, sealMinutes: 0, baseChance: 0, guardians: 0, pill: { id: "", name: "", price: 0 } },
+    {
+      name: "炼气",
+      stageNeeds: [120, 360, 1200, 3600, 14400, 120000, 122000, 124000, 126000],
+      rate: 60,
+      sealMinutes: 1,
+      baseChance: 1,
+      guardians: 0,
+      pill: { id: "yinqi", name: "引气丹", price: 10 },
+    },
+    { name: "筑基", stageNeeds: [40 * W, 80 * W, 120 * W, 160 * W], rate: 150, sealMinutes: 120, baseChance: 0.9, guardians: 1, pill: { id: "zhuji", name: "筑基丹", price: 30 } },
+    { name: "金丹", stageNeeds: [200 * W, 400 * W, 600 * W, 800 * W], rate: 400, sealMinutes: 240, baseChance: 0.35, guardians: 1, pill: { id: "jiedan", name: "结金丹", price: 80 } },
+    { name: "元婴", stageNeeds: [1000 * W, 2000 * W, 3000 * W, 4000 * W], rate: 1000, sealMinutes: 360, baseChance: 0.3, guardians: 2, pill: { id: "ningying", name: "凝婴丹", price: 200 } },
+    { name: "化神", stageNeeds: [3600 * W, 7200 * W, 10800 * W, 14400 * W], rate: 2500, sealMinutes: 480, baseChance: 0.25, guardians: 2, pill: { id: "huashen", name: "化神丹", price: 400 } },
+    { name: "炼虚", stageNeeds: [1.2 * Y, 2.4 * Y, 3.6 * Y, 4.8 * Y], rate: 6000, sealMinutes: 720, baseChance: 0.2, guardians: 3, pill: { id: "lianxu", name: "炼虚丹", price: 700 } },
+    { name: "合体", stageNeeds: [3.6 * Y, 7.2 * Y, 10.8 * Y, 14.4 * Y], rate: 15000, sealMinutes: 960, baseChance: 0.17, guardians: 3, pill: { id: "heti", name: "合体丹", price: 1000 } },
+    { name: "大乘", stageNeeds: [12 * Y, 24 * Y, 36 * Y, 48 * Y], rate: 40000, sealMinutes: 1200, baseChance: 0.14, guardians: 4, pill: { id: "dacheng", name: "大乘丹", price: 1500 } },
+    { name: "渡劫", stageNeeds: [30 * Y, 60 * Y, 90 * Y, 120 * Y], rate: 100000, sealMinutes: 1440, baseChance: 0.1, guardians: 5, pill: { id: "dujie", name: "渡劫丹", price: 2000 } },
   ],
 
   /** 修炼：突破成功率各项、受伤、指点、辅助丹药。比例 0.1 = 一成。 */
@@ -594,7 +615,7 @@ export function validateConfig(cfg: GameConfig): string[] {
   if (cfg.gathering.cooldownMs < 1000) errors.push("gathering.cooldownMs 至少 1000 毫秒");
   const goalKinds = new Set([
     "start_session", "serve", "open_gather", "gather", "open_warehouse",
-    "hire", "job_change", "goal_met", "loan", "level", "floors", "reputation",
+    "hire", "job_change", "goal_met", "loan", "level", "floors", "reputation", "realm",
   ]);
   const taskIds = new Set(cfg.tasks.map((t) => t.id));
   if (taskIds.size !== cfg.tasks.length) errors.push("tasks 里有重复的 id");
@@ -605,6 +626,11 @@ export function validateConfig(cfg: GameConfig): string[] {
     if (!task.objective.text) errors.push(`tasks[${i}].objective.text 不能为空`);
     for (const id of Object.keys(task.reward.ingredients ?? {})) {
       if (!ingredientIds.has(id)) errors.push(`tasks[${i}].reward 引用了不存在的食材「${id}」`);
+    }
+    const reward = task.reward as { pills?: Record<string, number> };
+    for (const id of Object.keys(reward.pills ?? {})) {
+      if (id !== "humai" && id !== "liaoshang" && !cfg.realms.some((r) => r.pill.id === id))
+        errors.push(`tasks[${i}].reward 引用了不存在的丹药「${id}」`);
     }
   });
   if (cfg.patronMove.walkSpeed <= 0 || cfg.patronMove.angryFactor <= 0 || cfg.patronMove.entranceSlow <= 0)
@@ -638,10 +664,10 @@ export function validateConfig(cfg: GameConfig): string[] {
   if (st.roots.length !== 5) errors.push("staff.roots 要正好 5 档（1 到 5 种灵根）");
   if (!st.roots.some((r) => r.weight > 0)) errors.push("staff.roots 至少一档 weight 大于 0");
   for (const r of st.roots) if (r.cultRate <= 0) errors.push(`staff.roots「${r.name}」的 cultRate 要大于 0`);
-  if (cfg.realms.length !== 9) errors.push("realms 要正好 9 重（炼气到渡劫）");
+  if (cfg.realms.length !== 10) errors.push("realms 要正好 10 重（引气到渡劫）");
   cfg.realms.forEach((r, i) => {
-    if (r.stages < 1 || r.stageNeed <= 0 || r.rate <= 0) errors.push(`realms[${i}]「${r.name}」的 stages/stageNeed/rate 要大于 0`);
-    if (i > 0 && (r.sealHours <= 0 || !r.pill.id)) errors.push(`realms[${i}]「${r.name}」要有闭关时长和突破丹`);
+    if (r.stageNeeds.length < 1 || r.stageNeeds.some((n) => n <= 0) || r.rate <= 0) errors.push(`realms[${i}]「${r.name}」的 stageNeeds/rate 要大于 0`);
+    if (i > 0 && (r.sealMinutes <= 0 || !r.pill.id)) errors.push(`realms[${i}]「${r.name}」要有闭关时长和突破丹`);
   });
   const cu = cfg.cultivation;
   if (cu.foundationCurve[0]?.[0] !== 0) errors.push("cultivation.foundationCurve 要从 [0, …] 开始");

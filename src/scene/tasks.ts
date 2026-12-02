@@ -2,6 +2,7 @@
 import Phaser from "phaser";
 import { playSfx } from "../audio";
 import { adjustIngredient, INGREDIENT_BY_ID } from "../logic";
+import { PILL_NAMES } from "../cultivation";
 import { TASK_BY_ID, TASKS, activeTask, advanceTask, claimTask, isTaskReady, syncTaskState } from "../tasks";
 import type { TaskActionKind, TaskReward, TaskStateKind } from "../tasks";
 import { XIAN_FONT } from "./constants";
@@ -21,6 +22,7 @@ export class TaskMethods {
       level: this.level,
       floors: this.floorsBuilt,
       reputation: this.reputation,
+      realm: this.shopkeeper.cult.realm,
     };
     if (syncTaskState(this.taskState, values)) this.onTaskJustCompleted();
   }
@@ -40,6 +42,7 @@ export class TaskMethods {
     for (const [id, amount] of Object.entries(reward.ingredients ?? {})) {
       parts.push(`${INGREDIENT_BY_ID[id]?.name ?? id}×${amount}`);
     }
+    for (const [id, amount] of Object.entries(reward.pills ?? {})) parts.push(`${PILL_NAMES[id] ?? id}×${amount}`);
     return parts.length ? parts.join(" · ") : "无";
   }
 
@@ -52,6 +55,7 @@ export class TaskMethods {
     for (const [id, amount] of Object.entries(reward.ingredients ?? {})) {
       this.inventory = adjustIngredient(this.inventory, id, amount);
     }
+    for (const [id, amount] of Object.entries(reward.pills ?? {})) this.pills[id] = (this.pills[id] ?? 0) + amount;
   }
 
   /** 领取当前任务奖励，切到下一条并落盘。 */

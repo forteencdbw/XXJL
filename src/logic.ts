@@ -995,7 +995,7 @@ export function rollCandidate(id: number, rand: () => number): Employee {
     exp: 0,
     statPoints: 0,
     jobs: defaultJobs({ root, stars }),
-    cult: newCultivation(Date.now()),
+    cult: newCultivation(Date.now(), HIRED_REALM),
   };
 }
 
@@ -1049,8 +1049,11 @@ export function moveJobUp(e: Employee, index: number): void {
   [e.jobs[index - 1], e.jobs[index]] = [e.jobs[index], e.jobs[index - 1]];
 }
 
-/** 读档清洗：丢掉字段缺失的，数值夹到合法范围。 */
-export function sanitizeEmployees(raw: unknown): Employee[] {
+/** 招来的伙计是散修，从炼气（境界下标 1）开始；只有掌柜走引气序章。 */
+const HIRED_REALM = 1;
+
+/** 读档清洗：丢掉字段缺失的，数值夹到合法范围。defaultRealm 是缺修炼数据时从哪一重开始。 */
+export function sanitizeEmployees(raw: unknown, defaultRealm = HIRED_REALM): Employee[] {
   if (!Array.isArray(raw)) return [];
   const clampStar = (v: unknown) => Math.min(S.maxStars, Math.max(1, Math.floor(Number(v) || 1)));
   const count = (v: unknown) => Math.max(0, Math.floor(Number(v) || 0));
@@ -1074,8 +1077,8 @@ export function sanitizeEmployees(raw: unknown): Employee[] {
         exp: count(e.exp),
         statPoints: count(e.statPoints),
         jobs,
-        // 旧档没有 cult：从炼气一层 0 修为开始（旧修为作废）
-        cult: sanitizeCultivation(e.cult, now),
+        // 旧档没有 cult：从头开始（旧修为作废）
+        cult: sanitizeCultivation(e.cult, now, defaultRealm),
       };
     });
 }

@@ -14,17 +14,19 @@ export type TaskActionKind =
   | "loan";
 
 /** 状态类目标：激活时直接读当前值，已满足就立刻可领取。 */
-export type TaskStateKind = "level" | "floors" | "reputation";
+export type TaskStateKind = "level" | "floors" | "reputation" | "realm";
 
 export type TaskGoalKind = TaskActionKind | TaskStateKind;
 
-export const STATE_GOALS: TaskStateKind[] = ["level", "floors", "reputation"];
+export const STATE_GOALS: TaskStateKind[] = ["level", "floors", "reputation", "realm"];
 
 export interface TaskReward {
   coins?: number;
   jade?: number;
   /** 食材 id → 份数 */
   ingredients?: Record<string, number>;
+  /** 丹药 id → 颗数 */
+  pills?: Record<string, number>;
 }
 
 export interface TaskObjective {

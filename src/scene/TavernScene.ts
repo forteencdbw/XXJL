@@ -91,9 +91,8 @@ export class TavernScene extends Phaser.Scene {
   /** 丹药库存与受掌柜指点的伙计（修炼，见 scene/cultivation.ts）。 */
   pills: Record<string, number> = {};
   mentee: number | null = null;
-  /** 修为页：正在看谁的详情（null = 列表）；修为显示单位；上次结算修为的时刻。 */
+  /** 修为页：正在看谁的详情（null = 列表）；上次结算修为的时刻。 */
   cultivationFocus: number | null = null;
-  cultRatePerSecond = false;
   cultTickAt = 0;
   cultivationOverlayLayer: Phaser.GameObjects.Container | null = null;
   /** 修为详情页里护法与护脉丹的待选项（发起闭关前）。 */
@@ -318,6 +317,8 @@ export class TavernScene extends Phaser.Scene {
       this.interruptedSession = false;
       this.showEventToast("上次营业中途离开，已按提前打烊处理", true);
     }
+    // 离线修为补算到这里 UI 已建好；离开久了会弹「闭关所得」盖住上面那条提示
+    this.showAwaySummary();
     this.time.addEvent({ delay: 700, loop: true, callback: () => this.emitCookingSteam() });
     this.time.addEvent({ delay: 1100, loop: true, callback: () => this.emitFirefly() });
     this.time.addEvent({ delay: 5600, loop: true, callback: () => this.ambientBark() });

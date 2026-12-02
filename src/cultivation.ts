@@ -5,7 +5,7 @@ import type { RootElement } from "./logic";
 
 const C = GAME.cultivation;
 export const REALMS = GAME.realms;
-const HOUR = 3_600_000;
+const MINUTE = 60_000;
 
 export interface Seclusion {
   endsAt: number;
@@ -17,7 +17,7 @@ export interface Seclusion {
 }
 
 export interface Cultivation {
-  /** 境界下标（0 炼气 … 8 渡劫）与层下标（炼气 0–8，其余 0–3）。 */
+  /** 境界下标（0 引气、1 炼气 … 9 渡劫）与层下标。 */
   realm: number;
   stage: number;
   /** 本层已有修为。 */
@@ -32,26 +32,34 @@ export interface Cultivation {
   seclusion: Seclusion | null;
 }
 
-export function newCultivation(now: number): Cultivation {
-  return { realm: 0, stage: 0, xp: 0, foundation: 0, insight: 0, injury: null, settledAt: now, seclusion: null };
+/** 新的修炼线：掌柜从引气序章开始，招来的伙计（散修）从炼气一层开始。 */
+export function newCultivation(now: number, realm = 0): Cultivation {
+  return { realm, stage: 0, xp: 0, foundation: 0, insight: 0, injury: null, settledAt: now, seclusion: null };
 }
 
 const STAGE_NAMES = ["初期", "中期", "后期", "圆满"];
 const NUMERALS = ["一", "二", "三", "四", "五", "六", "七", "八", "九"];
 
-/** 「炼气三层」「筑基中期」。 */
-export function stageName(c: Pick<Cultivation, "realm" | "stage">): string {
-  const r = REALMS[c.realm];
-  return r.stages === 4 ? `${r.name}${STAGE_NAMES[c.stage]}` : `${r.name}${NUMERALS[c.stage] ?? c.stage + 1}层`;
+export function stageCount(realm: number): number {
+  return REALMS[realm].stageNeeds.length;
 }
 
-export function stageNeed(c: Pick<Cultivation, "realm">): number {
-  return REALMS[c.realm].stageNeed;
+/** 「引气」「炼气三层」「筑基中期」。 */
+export function stageName(c: Pick<Cultivation, "realm" | "stage">): string {
+  const r = REALMS[c.realm];
+  const n = stageCount(c.realm);
+  if (n === 1) return r.name;
+  return n === 4 ? `${r.name}${STAGE_NAMES[c.stage]}` : `${r.name}${NUMERALS[c.stage] ?? c.stage + 1}层`;
+}
+
+/** 当前这一层所需修为（同一境界前薄后厚）。 */
+export function stageNeed(c: Pick<Cultivation, "realm" | "stage">): number {
+  return REALMS[c.realm].stageNeeds[c.stage];
 }
 
 /** 本境界最后一层也满了：修为不再进修为条，转成根基，等闭关突破。 */
 export function isBottleneck(c: Cultivation): boolean {
-  return c.stage === REALMS[c.realm].stages - 1 && c.xp >= stageNeed(c);
+  return c.stage === stageCount(c.realm) - 1 && c.xp >= stageNeed(c);
 }
 
 export function isFinalRealm(c: Pick<Cultivation, "realm">): boolean {
@@ -72,7 +80,7 @@ export function addXp(c: Cultivation, amount: number): void {
       return;
     }
     left -= room;
-    if (c.stage < REALMS[c.realm].stages - 1) {
+    if (c.stage < stageCount(c.realm) - 1) {
       c.stage += 1;
       c.xp = 0;
     } else c.xp = stageNeed(c);
@@ -85,13 +93,13 @@ export function mentorFactor(realm: number, mentorRealm: number | null): number 
   return 1 + C.mentor.base + (mentorRealm - realm) * C.mentor.perRealm;
 }
 
-/** 不算伤势的修炼速度（修为/小时）。 */
+/** 不算伤势的修炼速度（修为/分钟）。 */
 export function baseRate(c: Pick<Cultivation, "realm">, root: RootElement[], mentorRealm: number | null): number {
   return REALMS[c.realm].rate * GAME.staff.roots[root.length - 1].cultRate * mentorFactor(c.realm, mentorRealm);
 }
 
-/** 当前修炼速度（修为/小时），含经脉受损的降速。 */
-export function ratePerHour(c: Cultivation, root: RootElement[], mentorRealm: number | null, now: number): number {
+/** 当前修炼速度（修为/分钟），含经脉受损的降速。 */
+export function ratePerMinute(c: Cultivation, root: RootElement[], mentorRealm: number | null, now: number): number {
   const injured = c.injury && c.injury.until > now ? c.injury.severity * C.injury.slow : 0;
   return baseRate(c, root, mentorRealm) * (1 - injured);
 }
@@ -108,13 +116,14 @@ export function settle(c: Cultivation, root: RootElement[], mentorRealm: number 
     severity = c.injury.severity;
     if (c.injury.until <= now) c.injury = null;
   }
-  addXp(c, (rate * (1 - severity * C.injury.slow) * hurtMs + rate * (totalMs - hurtMs)) / HOUR);
+  addXp(c, (rate * (1 - severity * C.injury.slow) * hurtMs + rate * (totalMs - hurtMs)) / MINUTE);
   c.settledAt = now;
 }
 
-/** 根基折合几层修为。 */
+/** 根基折合几层修为：按本境界最后一层（最厚那层）的所需折算，前期薄层不会因为分母小显得夸张。 */
 export function foundationLayers(c: Cultivation): number {
-  return c.foundation / stageNeed(c);
+  const needs = REALMS[c.realm].stageNeeds;
+  return c.foundation / needs[needs.length - 1];
 }
 
 function curve(points: [number, number][], x: number): number {
@@ -219,7 +228,7 @@ export function chengLabel(p: number): string {
 /** 发起闭关：当场掷骰，结果存进存档。 */
 export function startSeclusion(c: Cultivation, chance: number, guardians: number[], now: number, rand: () => number): void {
   c.seclusion = {
-    endsAt: now + REALMS[c.realm + 1].sealHours * HOUR,
+    endsAt: now + REALMS[c.realm + 1].sealMinutes * MINUTE,
     guardians: [...guardians],
     success: rand() < chance,
     chance,
@@ -242,7 +251,7 @@ export function resolveSeclusion(c: Cultivation, now: number): boolean {
   }
   const severity = 1 - s.chance;
   c.insight += 1;
-  c.injury = { until: now + REALMS[c.realm + 1].sealHours * HOUR * (1 + severity * C.injury.durationFactor), severity };
+  c.injury = { until: now + REALMS[c.realm + 1].sealMinutes * MINUTE * (1 + severity * C.injury.durationFactor), severity };
   return false;
 }
 
@@ -265,20 +274,43 @@ export function breakthroughPill(c: Pick<Cultivation, "realm">): string | null {
   return REALMS[c.realm + 1]?.pill.id ?? null;
 }
 
+/** 从引气起累计的总修为（各层之和 + 本层 + 根基），离线弹窗用来算涨了多少。 */
+export function cultTotal(c: Pick<Cultivation, "realm" | "stage" | "xp" | "foundation">): number {
+  let sum = c.xp + c.foundation;
+  for (let r = 0; r <= c.realm; r++) {
+    const needs = REALMS[r].stageNeeds;
+    sum += (r < c.realm ? needs : needs.slice(0, c.stage)).reduce((a, b) => a + b, 0);
+  }
+  return sum;
+}
+
+/** 修为数字的显示：整数，过万用「万」、过亿用「亿」（保留一位小数）。 */
+export function formatXp(n: number): string {
+  const v = Math.floor(Math.max(0, n));
+  if (v >= 1e8) return `${(Math.floor(v / 1e7) / 10).toFixed(1)}亿`;
+  if (v >= 1e4) return `${(Math.floor(v / 1e3) / 10).toFixed(1)}万`;
+  return String(v);
+}
+
+/** 修炼速度显示：每分钟多少修为，取整（不足 1 显示一位小数）。 */
+export function formatRate(perMinute: number): string {
+  return perMinute >= 1e4 ? `${formatXp(perMinute)} / 分` : `${perMinute >= 1 ? Math.floor(perMinute) : perMinute.toFixed(1)} / 分`;
+}
+
 // ===== 读档清洗 =====
-export function sanitizeCultivation(raw: unknown, now: number): Cultivation {
+export function sanitizeCultivation(raw: unknown, now: number, defaultRealm = 0): Cultivation {
   const r = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : null;
-  if (!r) return newCultivation(now);
+  if (!r) return newCultivation(now, defaultRealm);
   const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
   const realm = Math.min(REALMS.length - 1, Math.max(0, Math.floor(num(r.realm))));
-  const stage = Math.min(REALMS[realm].stages - 1, Math.max(0, Math.floor(num(r.stage))));
+  const stage = Math.min(stageCount(realm) - 1, Math.max(0, Math.floor(num(r.stage))));
   const injury = r.injury && typeof r.injury === "object" ? (r.injury as Record<string, unknown>) : null;
   const sec = r.seclusion && typeof r.seclusion === "object" ? (r.seclusion as Record<string, unknown>) : null;
   const settledAt = num(r.settledAt);
   return {
     realm,
     stage,
-    xp: Math.min(REALMS[realm].stageNeed, Math.max(0, num(r.xp))),
+    xp: Math.min(REALMS[realm].stageNeeds[stage], Math.max(0, num(r.xp))),
     foundation: Math.max(0, num(r.foundation)),
     insight: Math.max(0, Math.floor(num(r.insight))),
     injury: injury ? { until: num(injury.until), severity: Math.min(1, Math.max(0, num(injury.severity))) } : null,

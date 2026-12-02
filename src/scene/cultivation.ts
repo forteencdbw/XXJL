@@ -12,10 +12,12 @@ import {
   chanceParts,
   chanceTotal,
   chengLabel,
+  cultTotal,
+  formatXp,
   dailyElement,
   isBottleneck,
   isFinalRealm,
-  ratePerHour,
+  ratePerMinute,
   resolveSeclusion,
   settle,
   stageName,
@@ -26,6 +28,11 @@ import { SHOPKEEPER_ID, localDateKey } from "../logic";
 import type { Employee } from "../logic";
 import type { TavernScene } from "./TavernScene";
 
+/** 修为结算与显示的节拍：每 3 秒一跳（ADR-0024）。 */
+const CULT_TICK_MS = 3000;
+/** 离开超过这么久，回来时弹「闭关所得」。 */
+const AWAY_SUMMARY_MS = 10 * 60_000;
+
 export class CultivationMethods {
   /** 受指点的伙计按掌柜境界加速，其余人不加。 */
   mentorRealmFor(this: TavernScene, e: Employee): number | null {
@@ -33,7 +40,7 @@ export class CultivationMethods {
   }
 
   cultRate(this: TavernScene, e: Employee): number {
-    return ratePerHour(e.cult, e.root, this.mentorRealmFor(e), Date.now());
+    return ratePerMinute(e.cult, e.root, this.mentorRealmFor(e), Date.now());
   }
 
   /** 把全员修为结算到现在（改指点、治伤、跳时之前都要先结一次，旧速度只管过去）。 */
@@ -42,12 +49,20 @@ export class CultivationMethods {
     for (const e of this.workforce()) settle(e.cult, e.root, this.mentorRealmFor(e), now);
   }
 
-  /** 每帧调用、每秒结算一次；闭关到期就出关见分晓。修为走墙钟，关页面也照涨。 */
+  /** 每帧调用、每 3 秒结算一次（显示的修为也随之 3 秒一跳）；闭关到期就出关见分晓。修为走墙钟，关页面也照涨。 */
   tickCultivation(this: TavernScene, force = false) {
     const now = Date.now();
-    if (!force && now - this.cultTickAt < 1000) return;
+    if (!force && now - this.cultTickAt < CULT_TICK_MS) return;
     this.cultTickAt = now;
+    const before = new Map(this.workforce().map((e) => [e.id, stageName(e.cult)]));
     this.settleAllCultivation();
+    // 小层自动升层：轻量提示（修为页开着就飘一行），都写进见闻录
+    for (const e of this.workforce()) {
+      const name = stageName(e.cult);
+      if (before.get(e.id) === name) continue;
+      this.log(`${e.name}修为精进，至${name}`);
+      if (this.overlay && this.overlay === this.cultivationOverlayLayer) this.showHint(`${e.name} · ${name}`);
+    }
     let resolved = false;
     for (const e of this.workforce()) {
       const s = e.cult.seclusion;
@@ -71,6 +86,31 @@ export class CultivationMethods {
     this.returnFromSeclusion();
     this.save();
     if (this.overlay && this.overlay === this.cultivationOverlayLayer) this.buildCultivationOverlay();
+  }
+
+  /**
+   * 读档后补算离线修为；离开超过 10 分钟就弹「闭关所得」，列出每人涨了多少、升到哪层。
+   * 必须在 UI 建好之后调用。
+   */
+  showAwaySummary(this: TavernScene) {
+    const now = Date.now();
+    const team = this.workforce();
+    const away = now - Math.min(...team.map((e) => e.cult.settledAt));
+    const before = new Map(team.map((e) => [e.id, { name: stageName(e.cult), total: cultTotal(e.cult) }]));
+    this.tickCultivation(true);
+    if (away < AWAY_SUMMARY_MS) return;
+    const hours = Math.floor(away / 3_600_000);
+    const minutes = Math.floor(away / 60_000) % 60;
+    const layer = this.openSubsystemPage("闭关所得", "知道了");
+    layer.add(
+      this.add.text(40, 120, `离开 ${hours ? `${hours} 小时 ` : ""}${minutes} 分钟，众人修为照常增长：`, { fontSize: "18px", color: "#b8c8d8" }),
+    );
+    team.forEach((e, i) => {
+      const b = before.get(e.id)!;
+      const name = stageName(e.cult);
+      const line = `${e.name}　修为 +${formatXp(cultTotal(e.cult) - b.total)}${name !== b.name ? `　→ ${name}` : ""}`;
+      layer.add(this.add.text(40, 170 + i * 40, line, { fontSize: "20px", color: "#ffe6a8" }));
+    });
   }
 
   /** 出关的人（和护法）回到岗位；修炼视图里直接回法坛打坐。 */

@@ -9,6 +9,8 @@ import {
   breakthroughPill,
   chanceTotal,
   chengLabel,
+  formatRate,
+  formatXp,
   dailyElement,
   foundationLayers,
   isBottleneck,
@@ -29,6 +31,11 @@ const DAY_MS = 86_400_000;
 function formatLong(ms: number): string {
   const s = Math.max(0, Math.ceil(ms / 1000));
   return `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+}
+
+/** 闭关时长：不足一小时按分钟。 */
+function formatSeal(minutes: number): string {
+  return minutes < 60 ? `${minutes} 分钟` : `${minutes / 60} 小时`;
 }
 
 /** 成数拆解里的一项：+2.2 成。 */
@@ -76,7 +83,7 @@ export class CultivationOverlayMethods {
       label.setText(
         bottleneck
           ? `瓶颈 · 根基 ${Math.floor(foundationLayers(c) * 100)}%`
-          : `${Math.floor(c.xp)} / ${stageNeed(c)}`,
+          : `${formatXp(c.xp)} / ${formatXp(stageNeed(c))}`,
       );
     };
   }
@@ -95,8 +102,7 @@ export class CultivationOverlayMethods {
   }
 
   rateLabel(this: TavernScene, e: Employee): string {
-    const r = this.cultRate(e);
-    return this.cultRatePerSecond ? `${(r / 3600).toFixed(4)} / 秒` : `${r.toFixed(1)} / 时`;
+    return formatRate(this.cultRate(e));
   }
 
   /** 列表页：掌柜固定在顶部横卡，伙计在下面两列。 */
@@ -163,16 +169,11 @@ export class CultivationOverlayMethods {
     this.addHeadshot(layer, 100, 175, 110, e, false, () => {});
     layer.add(this.add.text(180, 118, stageName(c), { fontSize: "30px", color: "#ffe6a8", fontFamily: XIAN_FONT }));
     layer.add(this.add.text(180, 162, getRootName(e.root), { fontSize: "17px", color: "#d9b45a" }));
-    const rate = this.add
-      .text(180, 194, "", { fontSize: "17px", color: "#bbbbbb" })
-      .setInteractive({ useHandCursor: true })
-      .on("pointerup", () => {
-        this.cultRatePerSecond = !this.cultRatePerSecond;
-      });
+    const rate = this.add.text(180, 194, "", { fontSize: "17px", color: "#bbbbbb" });
     const status = this.add.text(180, 222, "", { fontSize: "16px" });
     layer.add([rate, status]);
     refreshers.push(() => {
-      rate.setText(`修炼速度 ${this.rateLabel(e)}（点按切换）`);
+      rate.setText(`修炼速度 ${this.rateLabel(e)}`);
       const st = this.cultStatus(e);
       status.setText(st.text).setColor(st.color);
     });
@@ -333,7 +334,7 @@ export class CultivationOverlayMethods {
 
     const block = this.breakthroughBlock(e);
     const btn = this.add
-      .text(360, y, block ? `闭关突破 · ${block}` : `闭关突破（${target.sealHours} 小时）`, {
+      .text(360, y, block ? `闭关突破 · ${block}` : `闭关突破（${formatSeal(target.sealMinutes)}）`, {
         fontSize: "24px",
         color: block ? "#888888" : "#1a120c",
         backgroundColor: block ? "#3a3a3a" : "#ffd25a",
