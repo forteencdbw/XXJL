@@ -76,7 +76,7 @@ describe("存档编解码", () => {
       activeLoans: [{ name: "小额", remaining: 30, periodsLeft: 2.7 }, { name: 3 }],
       regulars: [{ name: "王二", kindId: "mortal", wish: "stirfry", visits: 0 }, { name: "缺字段" }],
       dailyGoal: { kind: "bad", label: "x" },
-      tasks: { activeId: "nope", progress: 999, completed: ["open_shop", "bad", "open_shop"] },
+      tasks: { activeId: "nope", progress: 999, completed: ["assign_shopkeeper", "open_shop", "bad", "open_shop"] },
       lastGiftDate: "昨天",
     })!;
     expect(s.coins).toBe(newSave().coins);
@@ -93,7 +93,7 @@ describe("存档编解码", () => {
     expect(s.activeLoans).toEqual([{ name: "小额", remaining: 30, periodsLeft: 2 }]);
     expect(s.regulars).toEqual([{ name: "王二", kindId: "mortal", wish: "stirfry", visits: 1 }]);
     expect(s.dailyGoal).toBeNull();
-    expect(s.tasks.completed).toEqual(["open_shop"]);
+    expect(s.tasks.completed).toEqual(["assign_shopkeeper", "open_shop"]);
     expect(s.tasks.activeId).toBe("first_order");
     expect(s.tasks.progress).toBe(1);
     expect(s.lastGiftDate).toBeUndefined();

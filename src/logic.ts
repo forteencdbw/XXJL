@@ -849,6 +849,14 @@ export function getAchievements(meta: MetaStats, ascensions: number): Achievemen
 }
 
 // ===== 员工 =====
+/** 员工的基础去处；采集、闭关、护法是临时覆盖，结束后回到这里（ADR-0025）。 */
+export type Assignment = "idle" | "business" | "cultivating";
+export const ASSIGNMENT_NAMES: Record<Assignment, string> = {
+  idle: "空闲",
+  business: "营业",
+  cultivating: "修炼",
+};
+
 export interface Employee {
   id: number;
   name: string;
@@ -867,6 +875,8 @@ export interface Employee {
   jobs: { job: Job; on: boolean }[];
   /** 修为与境界（每人一条修炼线，ADR-0023）。 */
   cult: Cultivation;
+  /** 当前去处：营业 / 空闲 / 修炼；掌柜和新伙计都从空闲开始。 */
+  assignment: Assignment;
 }
 
 const S = C.staff;
@@ -920,6 +930,7 @@ export function createShopkeeper(rand: () => number = Math.random): Employee {
     statPoints: 0,
     jobs: (["cook", "seat"] as Job[]).map((job) => ({ job, on: true })),
     cult: newCultivation(Date.now()),
+    assignment: "idle",
   };
 }
 
@@ -996,6 +1007,7 @@ export function rollCandidate(id: number, rand: () => number): Employee {
     statPoints: 0,
     jobs: defaultJobs({ root, stars }),
     cult: newCultivation(Date.now(), HIRED_REALM),
+    assignment: "idle",
   };
 }
 
@@ -1079,6 +1091,8 @@ export function sanitizeEmployees(raw: unknown, defaultRealm = HIRED_REALM): Emp
         jobs,
         // 旧档没有 cult：从头开始（旧修为作废）
         cult: sanitizeCultivation(e.cult, now, defaultRealm),
+        // 旧档没有去处：一律空闲，等玩家在【指派】里安排
+        assignment: e.assignment === "business" || e.assignment === "cultivating" ? e.assignment : "idle",
       };
     });
 }

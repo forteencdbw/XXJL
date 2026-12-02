@@ -3,6 +3,7 @@ import { GAME } from "./config";
 
 /** 动作类目标：只从任务激活后按事件计数。 */
 export type TaskActionKind =
+  | "assign"
   | "start_session"
   | "serve"
   | "open_gather"

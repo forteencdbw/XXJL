@@ -39,14 +39,14 @@ Phaser 3 + TypeScript 竖屏经营游戏。领域词汇见根目录 `GLOSSARY.md
 | 雅座/排队食客/存档结构等类型 | `scene/types.ts` |
 | 小人外观、动画、气泡、走路 | `scene/Character.ts` |
 | 营业倒计时、后台推进、硬停、延后结算（工资/还贷/目标/欠债天数）、主界面/营业/修炼视图切换、现实天色 | `scene/session.ts` |
-| 主界面门面图与【营业】【修炼】【采集】小木牌入口（底图在 `scene/textures.ts` 的 `ensureHubTexture`） | `scene/home.ts` |
+| 主界面门面图与【营业】【修炼】【采集】小木牌入口（底图在 `scene/textures.ts` 的 `ensureHubTexture`；没人当班时营业牌提示未指派） | `scene/home.ts` |
 | 员工（含掌柜）领座、烹饪、传菜的走路与动画（雅座状态切换调 `src/booth.ts`） | `scene/production.ts` |
-| 员工派活顺序、站位、夜修打坐座位、成长、雇佣/辞退/工资 | `scene/staff.ts` |
+| 员工派活顺序（只派营业的人）、站位、修炼打坐座位、成长、雇佣/辞退/工资 | `scene/staff.ts` |
 | 任务进度记账、任务页、主界面任务小条、领取奖励 | `scene/tasks.ts`（各系统的 `notifyTask` 调用点在对应文件里） |
 | 食客生成、进场方式、常客、随机事件 | `scene/patrons.ts` |
 | 价格/天气/利是在场景侧的换算，菜单列表 | `scene/rules.ts` |
 | 存档在场景侧：打包成存档、赋回场景、读写 localStorage（清洗与默认值在 `src/save.ts`；新增字段靠清洗补默认值，结构不兼容才升版本号，不做迁移） | `scene/save.ts` |
-| 副屏按钮与管理入口搭建、镜头拖拽、二级页面关闭 | `scene/ui.ts` |
+| 副屏按钮与管理入口搭建（含【指派】）、镜头拖拽、二级页面关闭 | `scene/ui.ts` |
 | 每帧 HUD 文字、按钮状态、雅座进度条、见闻录/提示 | `scene/hud.ts` |
 | 楼层切换、雅座视觉与布局 | `scene/floors.ts` |
 | 酒楼内景像素画、窗、灯笼、猫 | `scene/world.ts` |
@@ -57,6 +57,8 @@ Phaser 3 + TypeScript 竖屏经营游戏。领域词汇见根目录 `GLOSSARY.md
 | 点人物弹出的人物卡 | `scene/focus.ts` |
 | 选菜单页（配方、缺料提示） | `scene/overlays/menu.ts` |
 | 采集页（列表页 + 采集点详情页的动态山水、现实时间冷却、派员工、动作循环、看广告得仙玉、采集加速） | `scene/overlays/gathering.ts`（冷却清理、广告与两处加速方法也在这里；山水静态底图在 `scene/textures.ts`） |
+| 去处（营业/空闲/修炼）判定、改派确认、通用确认弹窗 | `scene/assignment.ts`（ADR-0025；`src/logic.ts` 的 `Assignment`） |
+| 指派页（逐人设置营业/空闲/修炼；采集、闭关、护法只读并可跳转） | `scene/overlays/assignment.ts` |
 | 仓库（目前只有「食材」标签页，按种列库存与介绍） | `scene/overlays/warehouse.ts` |
 | 营造页（扩建/起楼/灶台/门幡） | `scene/overlays/build.ts` |
 | 伙计名单、个人详情（加点、分工）、招聘页（头像行 + 全身像 + 属性栏） | `scene/overlays/staff.ts` |

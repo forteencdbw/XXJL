@@ -30,23 +30,26 @@ import type { TavernScene } from "./TavernScene";
 
 /** 修为结算与显示的节拍：每 3 秒一跳（ADR-0024）。 */
 const CULT_TICK_MS = 3000;
-/** 离开超过这么久，回来时弹「闭关所得」。 */
+/** 离开超过这么久，回来时弹「修行所得」。 */
 const AWAY_SUMMARY_MS = 10 * 60_000;
 
 export class CultivationMethods {
-  /** 受指点的伙计按掌柜境界加速，其余人不加。 */
+  /** 受指点的伙计按掌柜境界加速，其余人不加；掌柜不在店里时指点不生效。 */
   mentorRealmFor(this: TavernScene, e: Employee): number | null {
-    return e.id !== SHOPKEEPER_ID && e.id === this.mentee ? this.shopkeeper.cult.realm : null;
+    if (e.id === SHOPKEEPER_ID || e.id !== this.mentee) return null;
+    if (this.isAway(this.shopkeeper.id)) return null;
+    return this.shopkeeper.cult.realm;
   }
 
+  /** 当前修炼速度；不在修炼去处的人为 0（营业、空闲、采集、护法）。 */
   cultRate(this: TavernScene, e: Employee): number {
-    return ratePerMinute(e.cult, e.root, this.mentorRealmFor(e), Date.now());
+    return this.gainsCultivation(e) ? ratePerMinute(e.cult, e.root, this.mentorRealmFor(e), Date.now()) : 0;
   }
 
-  /** 把全员修为结算到现在（改指点、治伤、跳时之前都要先结一次，旧速度只管过去）。 */
+  /** 把全员修为结算到现在（改指点、改去处、治伤、跳时之前都要先结一次，旧速度只管过去）。 */
   settleAllCultivation(this: TavernScene) {
     const now = Date.now();
-    for (const e of this.workforce()) settle(e.cult, e.root, this.mentorRealmFor(e), now);
+    for (const e of this.workforce()) settle(e.cult, e.root, this.mentorRealmFor(e), now, this.gainsCultivation(e));
   }
 
   /** 每帧调用、每 3 秒结算一次（显示的修为也随之 3 秒一跳）；闭关到期就出关见分晓。修为走墙钟，关页面也照涨。 */
@@ -54,10 +57,11 @@ export class CultivationMethods {
     const now = Date.now();
     if (!force && now - this.cultTickAt < CULT_TICK_MS) return;
     this.cultTickAt = now;
-    const before = new Map(this.workforce().map((e) => [e.id, stageName(e.cult)]));
+    const gainers = this.workforce().filter((e) => this.gainsCultivation(e));
+    const before = new Map(gainers.map((e) => [e.id, stageName(e.cult)]));
     this.settleAllCultivation();
     // 小层自动升层：轻量提示（修为页开着就飘一行），都写进见闻录
-    for (const e of this.workforce()) {
+    for (const e of gainers) {
       const name = stageName(e.cult);
       if (before.get(e.id) === name) continue;
       this.log(`${e.name}修为精进，至${name}`);
@@ -89,21 +93,21 @@ export class CultivationMethods {
   }
 
   /**
-   * 读档后补算离线修为；离开超过 10 分钟就弹「闭关所得」，列出每人涨了多少、升到哪层。
+   * 读档后补算离线修为；离开超过 10 分钟就弹「修行所得」，列出修炼中的人涨了多少、升到哪层。
    * 必须在 UI 建好之后调用。
    */
   showAwaySummary(this: TavernScene) {
     const now = Date.now();
-    const team = this.workforce();
-    const away = now - Math.min(...team.map((e) => e.cult.settledAt));
+    const team = this.workforce().filter((e) => this.gainsCultivation(e));
+    const away = team.length ? now - Math.min(...team.map((e) => e.cult.settledAt)) : 0;
     const before = new Map(team.map((e) => [e.id, { name: stageName(e.cult), total: cultTotal(e.cult) }]));
     this.tickCultivation(true);
-    if (away < AWAY_SUMMARY_MS) return;
+    if (team.length === 0 || away < AWAY_SUMMARY_MS) return;
     const hours = Math.floor(away / 3_600_000);
     const minutes = Math.floor(away / 60_000) % 60;
-    const layer = this.openSubsystemPage("闭关所得", "知道了");
+    const layer = this.openSubsystemPage("修行所得", "知道了");
     layer.add(
-      this.add.text(40, 120, `离开 ${hours ? `${hours} 小时 ` : ""}${minutes} 分钟，众人修为照常增长：`, { fontSize: "18px", color: "#b8c8d8" }),
+      this.add.text(40, 120, `离开 ${hours ? `${hours} 小时 ` : ""}${minutes} 分钟，修炼中的人修为照常增长：`, { fontSize: "18px", color: "#b8c8d8" }),
     );
     team.forEach((e, i) => {
       const b = before.get(e.id)!;
@@ -121,7 +125,7 @@ export class CultivationMethods {
       const home = this.staffHome(e);
       rt.char.teleportTo(home.x, home.y);
     }
-    if (this.view === "cultivation" && this.session !== "running") this.seatForNight();
+    if (this.view === "cultivation") this.seatForNight();
     else this.refreshBoothVisibility();
   }
 
@@ -164,17 +168,34 @@ export class CultivationMethods {
       (id) => id !== e.id && !this.isAway(id) && !this.staffRt.get(id)?.task && this.employeeById(id),
     );
     this.cultGuardians = guardians;
-    const chance = chanceTotal(this.breakthroughParts(e));
-    const pill = breakthroughPill(e.cult)!;
-    this.pills[pill] -= 1;
-    this.pills[MERIDIAN_PILL] = (this.pills[MERIDIAN_PILL] ?? 0) - this.cultMeridianPills;
-    startSeclusion(e.cult, chance, guardians, Date.now(), Math.random);
-    for (const id of [e.id, ...guardians]) this.staffRt.get(id)?.char.setVisible(false);
-    this.cultGuardians = [];
-    this.cultMeridianPills = 0;
-    this.log(`${e.name}闭关冲击${REALMS[e.cult.realm + 1].name}（${chengLabel(chance)}）`);
-    this.save();
-    this.buildCultivationOverlay();
+    const begin = () => {
+      const fresh = this.breakthroughBlock(e);
+      if (fresh) {
+        this.showHint(fresh);
+        return;
+      }
+      const chance = chanceTotal(this.breakthroughParts(e));
+      const pill = breakthroughPill(e.cult)!;
+      this.pills[pill] -= 1;
+      this.pills[MERIDIAN_PILL] = (this.pills[MERIDIAN_PILL] ?? 0) - this.cultMeridianPills;
+      startSeclusion(e.cult, chance, guardians, Date.now(), Math.random);
+      for (const id of [e.id, ...guardians]) this.staffRt.get(id)?.char.setVisible(false);
+      this.cultGuardians = [];
+      this.cultMeridianPills = 0;
+      this.log(`${e.name}闭关冲击${REALMS[e.cult.realm + 1].name}（${chengLabel(chance)}）`);
+      this.save();
+      this.buildCultivationOverlay();
+    };
+    // 当班的人、正在修炼的护法都算被占用；闭关是大事，先确认再打断
+    const interrupted = [e, ...guardians.flatMap((id) => this.employeeById(id) ?? [])].filter(
+      (p) => p.assignment === "business" || (p.id !== e.id && p.assignment === "cultivating"),
+    );
+    if (interrupted.length === 0) {
+      begin();
+      return;
+    }
+    const names = interrupted.map((p) => `${p.name}（${this.placeLabel(p)}）`).join("、");
+    this.showConfirm(`${names}，闭关/护法会中断当前的事。`, begin);
   }
 
   /** 花仙玉立刻出关（二次确认）。 */
@@ -204,6 +225,10 @@ export class CultivationMethods {
     const key = `cultskip:${e.id}`;
     if (this.session === "ended") {
       this.showHint("先去结算今日");
+      return;
+    }
+    if (!this.gainsCultivation(e)) {
+      this.showHint(`只有修炼中的人才能用仙玉跳时；${e.name}当前在${this.placeLabel(e)}`);
       return;
     }
     if (this.jade < cost) {

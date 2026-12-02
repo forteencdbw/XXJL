@@ -78,6 +78,7 @@ export class StaffOverlayMethods {
         wordWrap: { width: 640 },
       }),
     );
+    this.addChip(layer, 330, 62, "去【指派】", "#3a4a5a", () => this.buildAssignmentOverlay());
     this.addChip(layer, 470, 62, `招聘（已雇 ${this.employees.length}/${cap}）`, "#3a5a3a", () => {
       this.staffNotice = "";
       this.buildRecruitOverlay();
@@ -102,18 +103,20 @@ export class StaffOverlayMethods {
       layer.add(this.add.text(56, y + 10, e.name, { fontSize: "22px", color: keeper ? "#ffe6a8" : "#ffffff" }));
       layer.add(this.add.text(160, y + 14, `${e.level} 级 · ${getRootName(e.root)}`, { fontSize: "17px", color: "#d9b45a" }));
       const order = e.jobs.filter((slot) => slot.on).map((slot, k) => `${k + 1}.${JOB_NAMES[slot.job]}`);
-      const away = Object.values(this.gathering).find((g) => g.employeeId === e.id);
+      const place = this.placeOf(e);
+      const away = place === "gathering" || place === "seclusion" || place === "guardian";
+      const line = away
+        ? `${this.placeLabel(e)} · ${this.placeDetail(e)}`
+        : e.assignment === "business"
+          ? order.length
+            ? `营业 · ${order.join("  ")}`
+            : "营业 · 没有分工"
+          : `${this.placeLabel(e)} · 不干活`;
       layer.add(
-        this.add.text(
-          56,
-          y + 46,
-          away
-            ? `采集中 · 剩 ${formatCountdown(Math.max(0, away.startedAt + GATHER_COOLDOWN_MS - Date.now()))} 归队`
-            : order.length
-              ? order.join("  ")
-              : "没有分工",
-          { fontSize: "17px", color: away ? "#ffd98a" : order.length ? "#b8d8c8" : "#ff9a8a" },
-        ),
+        this.add.text(56, y + 46, line, {
+          fontSize: "17px",
+          color: away ? "#ffd98a" : e.assignment === "business" ? (order.length ? "#b8d8c8" : "#ff9a8a") : "#9aa8b8",
+        }),
       );
       layer.add(this.add.text(56, y + 78, keeper ? "不领工资 · 不能辞退" : `日薪 ${getStaffWage(e)} 灵石`, { fontSize: "15px", color: "#bbbbbb" }));
       if (e.statPoints > 0) {

@@ -88,21 +88,30 @@ export class CultivationOverlayMethods {
     };
   }
 
-  /** 一行状态：闭关/护法/受伤/指点。 */
+  /** 一行状态：去处、闭关/护法/采集/受伤/指点。 */
   cultStatus(this: TavernScene, e: Employee): { text: string; color: string } {
     const now = Date.now();
-    const s = e.cult.seclusion;
-    if (s) return { text: `闭关中 · ${formatLong(s.endsAt - now)}`, color: "#ffd98a" };
-    const guarded = this.workforce().find((o) => o.cult.seclusion?.guardians.includes(e.id));
-    if (guarded) return { text: `为${guarded.name}护法 · ${formatLong(guarded.cult.seclusion!.endsAt - now)}`, color: "#ffd98a" };
-    if (this.isGathering(e.id)) return { text: "外出采集", color: "#9aa8b8" };
-    if (e.cult.injury && e.cult.injury.until > now) return { text: `经脉受损 · ${formatLong(e.cult.injury.until - now)}`, color: "#ff9a8a" };
+    const place = this.placeOf(e);
+    if (place === "seclusion")
+      return { text: `闭关中 · ${formatLong(e.cult.seclusion!.endsAt - now)}`, color: "#ffd98a" };
+    if (place === "guardian") {
+      const leader = this.workforce().find((o) => o.cult.seclusion?.guardians.includes(e.id));
+      return leader
+        ? { text: `为${leader.name}护法 · ${formatLong(leader.cult.seclusion!.endsAt - now)}`, color: "#ffd98a" }
+        : { text: "护法中", color: "#ffd98a" };
+    }
+    if (place === "gathering") return { text: `采集中 · ${this.placeDetail(e)}`, color: "#9aa8b8" };
+    if (place === "business") return { text: "营业中 · 不修炼", color: "#9aa8b8" };
+    if (place === "idle") return { text: "空闲 · 未安排", color: "#777777" };
+    if (e.cult.injury && e.cult.injury.until > now)
+      return { text: `经脉受损 · ${formatLong(e.cult.injury.until - now)}`, color: "#ff9a8a" };
     if (e.id === this.mentee) return { text: "受掌柜指点", color: "#9fe870" };
     return { text: "", color: "#9aa8b8" };
   }
 
   rateLabel(this: TavernScene, e: Employee): string {
-    return formatRate(this.cultRate(e));
+    const rate = this.cultRate(e);
+    return rate > 0 ? formatRate(rate) : "未在修炼";
   }
 
   /** 列表页：掌柜固定在顶部横卡，伙计在下面两列。 */
@@ -135,7 +144,11 @@ export class CultivationOverlayMethods {
     layer.add([kRate, kStatus, this.add.text(664, 300, "详情 ›", { fontSize: "16px", color: "#8a9aac" }).setOrigin(1, 0)]);
     refreshers.push(() => {
       const mentee = this.employeeById(this.mentee);
-      kRate.setText(`修炼速度 ${this.rateLabel(k)}${mentee ? ` · 指点${mentee.name}` : ""}`);
+      kRate.setText(
+        this.cultRate(k) > 0
+          ? `修炼速度 ${this.rateLabel(k)}${mentee ? ` · 指点${mentee.name}` : ""}`
+          : "未在修炼 · 去【指派】安排",
+      );
       const st = this.cultStatus(k);
       kStatus.setText(st.text).setColor(st.color);
     });
@@ -173,7 +186,7 @@ export class CultivationOverlayMethods {
     const status = this.add.text(180, 222, "", { fontSize: "16px" });
     layer.add([rate, status]);
     refreshers.push(() => {
-      rate.setText(`修炼速度 ${this.rateLabel(e)}`);
+      rate.setText(this.cultRate(e) > 0 ? `修炼速度 ${this.rateLabel(e)}` : "未在修炼 · 去【指派】安排");
       const st = this.cultStatus(e);
       status.setText(st.text).setColor(st.color);
     });
@@ -209,15 +222,39 @@ export class CultivationOverlayMethods {
     y += 50;
     const { jade: skipJade, hours } = GAME.speedup.cultSkip;
     const skipKey = `cultskip:${e.id}`;
-    this.addChip(
-      layer,
-      40,
-      y,
-      this.isSpeedupConfirm(skipKey) ? `再点确认 · ${skipJade} 仙玉` : `仙玉 ${skipJade} · 立得 ${hours} 小时修为`,
-      "#2a3a4a",
-      () => this.requestCultivationSkip(e),
-      "#9fd8ff",
-    );
+    if (!this.gainsCultivation(e)) {
+      if (this.isAway(e.id)) {
+        this.addChip(
+          layer,
+          40,
+          y,
+          `${this.placeLabel(e)} · 回店后改派`,
+          "#2a2a36",
+          () => this.showHint(`${e.name}正在${this.placeLabel(e)}，回来后才能改派`),
+          "#8a8a8a",
+        );
+      } else {
+        this.addChip(
+          layer,
+          40,
+          y,
+          `当前${this.placeLabel(e)} · 去【指派】安排`,
+          "#2a3a4a",
+          () => this.buildAssignmentOverlay(),
+          "#9fd8ff",
+        );
+      }
+    } else {
+      this.addChip(
+        layer,
+        40,
+        y,
+        this.isSpeedupConfirm(skipKey) ? `再点确认 · ${skipJade} 仙玉` : `仙玉 ${skipJade} · 立得 ${hours} 小时修为`,
+        "#2a3a4a",
+        () => this.requestCultivationSkip(e),
+        "#9fd8ff",
+      );
+    }
     if (c.injury && c.injury.until > now) {
       this.addChip(layer, 400, y, `疗伤丹（有 ${this.pills[HEAL_PILL] ?? 0}）`, "#5a2a2a", () => this.healInjury(e));
     }

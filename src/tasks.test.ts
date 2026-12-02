@@ -19,6 +19,8 @@ describe("主线任务", () => {
 
   it("动作类只认对应事件，进度夹在目标值", () => {
     const s = newTaskState();
+    s.activeId = "open_shop";
+    s.progress = 0;
     expect(advanceTask(s, "serve")).toBe(false);
     expect(s.progress).toBe(0);
     expect(advanceTask(s, "start_session")).toBe(true);
@@ -62,9 +64,9 @@ describe("主线任务", () => {
     const s = sanitizeTaskState({
       activeId: "nope",
       progress: 99,
-      completed: ["open_shop", "open_shop", "bad", "first_order"],
+      completed: ["assign_shopkeeper", "open_shop", "open_shop", "bad", "first_order"],
     });
-    expect(s.completed).toEqual(["open_shop", "first_order"]);
+    expect(s.completed).toEqual(["assign_shopkeeper", "open_shop", "first_order"]);
     expect(s.activeId).toBe(TASKS[TASKS.findIndex((t) => t.id === "first_order") + 1].id);
     // 原进度 99 夹到目标值，说明已是可领取状态
     expect(s.progress).toBe(1);

@@ -241,7 +241,7 @@ export class FloorMethods {
 
   refreshBoothVisibility(this: TavernScene) {
     const open = this.view === "business";
-    const cultivating = this.view === "cultivation" && this.session !== "running";
+    const cultivationView = this.view === "cultivation";
     this.booths.forEach((booth, i) => {
       // 正被领座的客人跟着跑堂走：还在门口时算一楼，上楼后才算目标楼层
       const escort = [...this.staffRt.values()].find((rt) => rt.task?.kind === "seat" && rt.task.boothIndex === i);
@@ -251,12 +251,14 @@ export class FloorMethods {
     });
     const queueVisible = open && this.activeFloor === 0;
     this.queue.forEach((patron) => patron.char.setVisible(queueVisible));
-    // 营业视图里掌柜和伙计在哪层就只在哪层露面；修炼视图只在没营业时有人打坐；在外采集、闭关的人不露面
-    this.staffRt.forEach((rt, id) =>
-      rt.char.setVisible(
-        !this.isAway(id) && (cultivating || (open && rt.floor === this.activeFloor)),
-      ),
-    );
+    // 营业视图只显示当班的人（在哪层就只在哪层露面）；修炼视图只显示在法坛打坐的人；空闲和外出都不露面
+    this.staffRt.forEach((rt, id) => {
+      const place = this.employeeById(id)?.assignment;
+      const visible =
+        !this.isAway(id) &&
+        (cultivationView ? place === "cultivating" : open && place === "business" && rt.floor === this.activeFloor);
+      rt.char.setVisible(visible);
+    });
   }
 
   switchFloor(this: TavernScene, floor: number) {

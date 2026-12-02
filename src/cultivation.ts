@@ -104,8 +104,9 @@ export function ratePerMinute(c: Cultivation, root: RootElement[], mentorRealm: 
   return baseRate(c, root, mentorRealm) * (1 - injured);
 }
 
-/** 把修为从 settledAt 结算到 now；伤势中途到期就分两段算。离线多久都全额给。 */
-export function settle(c: Cultivation, root: RootElement[], mentorRealm: number | null, now: number): void {
+/** 把修为从 settledAt 结算到 now；伤势中途到期就分两段算。离线多久都全额给。
+ *  gain=false 时不加修为，但仍推进 settledAt、清掉到期的伤势——营业/空闲/采集期间时间照走，只是不算修炼。 */
+export function settle(c: Cultivation, root: RootElement[], mentorRealm: number | null, now: number, gain = true): void {
   if (now <= c.settledAt) return;
   const rate = baseRate(c, root, mentorRealm);
   const totalMs = now - c.settledAt;
@@ -116,7 +117,7 @@ export function settle(c: Cultivation, root: RootElement[], mentorRealm: number 
     severity = c.injury.severity;
     if (c.injury.until <= now) c.injury = null;
   }
-  addXp(c, (rate * (1 - severity * C.injury.slow) * hurtMs + rate * (totalMs - hurtMs)) / MINUTE);
+  if (gain) addXp(c, (rate * (1 - severity * C.injury.slow) * hurtMs + rate * (totalMs - hurtMs)) / MINUTE);
   c.settledAt = now;
 }
 

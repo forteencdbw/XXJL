@@ -59,21 +59,23 @@ export class StaffMethods {
     this.playerChar.teleportTo(home.x, home.y);
     // 在外采集、闭关的人不站在店里
     for (const e of this.workforce()) if (this.isAway(e.id)) this.staffRt.get(e.id)?.char.setVisible(false);
-    // 准备阶段在修炼视图里改名册，新名单直接到法坛打坐
-    if (this.view === "cultivation" && this.session !== "running") this.seatForNight();
+    // 修炼视图里只有修炼的人坐在法坛
+    if (this.view === "cultivation") this.seatForNight();
   }
 
-  /** 夜修：掌柜坐在法坛正中，伙计在身后排成一两排，都盘腿吐息。 */
+  /** 法坛打坐：只有去处在修炼的人才坐上去，其余人隐藏。 */
   seatForNight(this: TavernScene) {
-    this.workforce().forEach((e, i) => {
-      if (this.isAway(e.id)) {
-        this.staffRt.get(e.id)?.char.setVisible(false);
-        return;
-      }
+    const cultivators = this.workforce().filter((e) => !this.isAway(e.id) && e.assignment === "cultivating");
+    this.workforce().forEach((e) => {
       const rt = this.staffRt.get(e.id);
       if (!rt) return;
+      const i = cultivators.indexOf(e);
       const seat = i === 0 ? { dx: 0, dy: 0 } : NIGHT_STAFF_SEATS[i - 1];
-      if (!seat) return;
+      if (i < 0 || !seat) {
+        rt.char.setVisible(false);
+        rt.char.setMeditating(false);
+        return;
+      }
       rt.task = null;
       rt.floor = 0;
       rt.char.setCarrying(false);
@@ -102,7 +104,7 @@ export class StaffMethods {
 
   /** 空闲的人按自己的工作顺序，从上往下取第一件能做的事。跑堂先传菜再领座。 */
   assignStaffWork(this: TavernScene) {
-    const team = this.workforce().filter((e) => !this.isAway(e.id));
+    const team = this.workforce().filter((e) => e.assignment === "business" && !this.isAway(e.id));
     // 没人勾跑堂时人人兜底，避免客人卡在门口、菜凉在灶台上
     const noRunner = !team.some((e) => e.jobs.some((j) => j.job === "seat" && j.on));
     const jobsOf = (e: Employee) => {
@@ -126,7 +128,9 @@ export class StaffMethods {
 
   /** 一句话说明当前分工：每项工作有几人在做，没人做菜时提醒营业会卡住。 */
   staffSummaryHint(this: TavernScene): string {
-    const count = (job: Job) => this.workforce().filter((e) => e.jobs.some((j) => j.job === job && j.on)).length;
+    const team = this.workforce().filter((e) => e.assignment === "business" && !this.isAway(e.id));
+    if (team.length === 0) return "还没有人当班 · 去【指派】安排";
+    const count = (job: Job) => team.filter((e) => e.jobs.some((j) => j.job === job && j.on)).length;
     const parts = JOBS.map((job) => `${JOB_NAMES[job]} ${count(job)} 人`).join(" · ");
     if (count("cook") === 0) return `${parts}（没人做菜，客人会一直等）`;
     if (count("seat") === 0) return `${parts}（没人跑堂，由所有人兜底）`;
@@ -161,10 +165,10 @@ export class StaffMethods {
     this.rebuildStaffChars();
     this.notifyTask("hire");
     this.save();
-    this.staffNotice = `已雇${c.name}（${cost} 灵石）`;
+    this.staffNotice = `已雇${c.name}（${cost} 灵石）· 去【指派】安排去处`;
     this.staffNoticeGood = true;
     playSfx("upgrade");
-    this.log(`雇到${c.name}，去伙计页安排分工`);
+    this.log(`雇到${c.name}，去【指派】安排去处`);
   }
 
   /** 准备阶段辞退：当天不付工资，也不给遣散费。掌柜不能辞退。 */

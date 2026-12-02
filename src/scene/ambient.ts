@@ -159,7 +159,7 @@ export class AmbientMethods {
 
   /** 修炼吐息：灵气从四周往打坐的人身上聚，掌柜身边更浓。 */
   emitNightQi(this: TavernScene) {
-    if (this.view !== "cultivation" || this.session === "running" || this.focusing) return;
+    if (this.view !== "cultivation" || this.focusing) return;
     this.workforce().forEach((e, i) => {
       const char = this.staffRt.get(e.id)?.char;
       if (!char?.visible || (i > 0 && Math.random() < 0.5)) return;

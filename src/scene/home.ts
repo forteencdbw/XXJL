@@ -195,6 +195,11 @@ export class HomeMethods {
   /** 主界面【营业】卡：未开业进菜单，营业中回到店内，已打烊进结算。 */
   onHomeOpen(this: TavernScene) {
     if (this.session === "idle") {
+      if (this.businessCount() === 0) {
+        this.showHint("还没有人当班，先去【指派】安排");
+        this.buildAssignmentOverlay();
+        return;
+      }
       this.openMenu();
       return;
     }
@@ -211,8 +216,9 @@ export class HomeMethods {
       this.homeOpenSub.setText("已打烊 · 点击结算");
       this.homeOpenSub.setColor("#ffd98a");
     } else {
-      this.homeOpenSub.setText(`第 ${this.day} 日 · 开业`);
-      this.homeOpenSub.setColor("#c8b8a0");
+      const none = this.businessCount() === 0;
+      this.homeOpenSub.setText(none ? "未指派 · 去安排" : `第 ${this.day} 日 · 开业`);
+      this.homeOpenSub.setColor(none ? "#ff9a8a" : "#c8b8a0");
     }
     this.homeCultivationSub.setText(`掌柜 ${stageName(this.shopkeeper.cult)}`);
     // 采集牌：有几人在外、最近一位多久归队

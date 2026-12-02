@@ -215,17 +215,18 @@ export class UiMethods {
       .setOrigin(0.5)
       .setLetterSpacing(3);
     this.navPanel.add(this.navTitle);
-    const col = (i: number) => 60 + i * 120;
+    const col = (i: number) => 50 + i * 105;
     const row = NIGHT_PANEL_Y + 130;
-    this.staffButton = this.addNavCard(col(0), row, "伙计", () => {
+    this.addNavCard(col(0), row, "指派", () => this.buildAssignmentOverlay(), 90, 17);
+    this.staffButton = this.addNavCard(col(1), row, "伙计", () => {
       this.staffNotice = "";
       this.buildStaffOverlay();
-    }, 110, 19);
-    this.upgradeButton = this.addNavCard(col(1), row, "营造 Lv1", () => this.buildBuildOverlay(), 110, 19);
-    this.bankButton = this.addNavCard(col(2), row, "灵石商行", () => this.buildBankOverlay(), 110, 19);
-    this.warehouseButton = this.addNavCard(col(3), row, "仓库", () => this.buildWarehouseOverlay(), 110, 19);
-    this.addNavCard(col(4), row, "账簿", () => this.buildRecordOverlay(), 110, 19);
-    this.addNavCard(col(5), row, "存档", () => this.openSaveDialog("export"), 110, 19);
+    }, 90, 17);
+    this.upgradeButton = this.addNavCard(col(2), row, "营造 Lv1", () => this.buildBuildOverlay(), 90, 17);
+    this.bankButton = this.addNavCard(col(3), row, "灵石商行", () => this.buildBankOverlay(), 90, 17);
+    this.warehouseButton = this.addNavCard(col(4), row, "仓库", () => this.buildWarehouseOverlay(), 90, 17);
+    this.addNavCard(col(5), row, "账簿", () => this.buildRecordOverlay(), 90, 17);
+    this.addNavCard(col(6), row, "存档", () => this.openSaveDialog("export"), 90, 17);
 
     this.buildFloorTabs();
     this.buildBoothVisuals();
@@ -421,6 +422,8 @@ export class UiMethods {
   }
 
   destroyOverlay(this: TavernScene) {
+    this.dismissConfirm();
+    this.assignmentOverlayLayer = undefined;
     this.overlay?.destroy(true);
     this.overlay = null;
   }

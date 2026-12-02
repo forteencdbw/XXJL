@@ -91,6 +91,15 @@ describe("修为增长", () => {
     expect(c.injury).toBeNull();
   });
 
+  it("不在修炼去处时不涨修为：时间照走、伤势照到期", () => {
+    const c = newCultivation(0, 1);
+    c.injury = { until: MINUTE, severity: 1 };
+    settle(c, FOUR_ROOT, null, 2 * MINUTE, false);
+    expect(c.xp).toBe(0);
+    expect(c.injury).toBeNull();
+    expect(c.settledAt).toBe(2 * MINUTE);
+  });
+
   it("掌柜指点：境界越高于伙计加得越多，不及伙计则无效", () => {
     const at = (mentor: number) => {
       const c = newCultivation(0, 1);

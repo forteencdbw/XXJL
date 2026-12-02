@@ -271,6 +271,7 @@ describe("员工", () => {
       { job: "cook", on: true },
       { job: "seat", on: true },
     ]);
+    expect(k.assignment).toBe("idle");
   });
 
   it("读档清洗坏数据", () => {
@@ -286,6 +287,7 @@ describe("员工", () => {
     expect(e.stars).toEqual({ gengu: 10, wuxing: 1, shenshi: 1, jiyuan: 1, qigan: 1 });
     expect(e.jobs.map((j) => j.job)).toEqual(["cook", "seat"]);
     expect(e.jobs.map((j) => j.on)).toEqual([true, false]);
+    expect(e.assignment).toBe("idle");
   });
 });
 

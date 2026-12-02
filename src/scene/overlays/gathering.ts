@@ -4,6 +4,7 @@ import { showRewardedAd } from "../../ads";
 import { playSfx } from "../../audio";
 import { GAME } from "../../config";
 import {
+  ASSIGNMENT_NAMES,
   GATHERING_SPOTS,
   GATHER_COOLDOWN_MS,
   INGREDIENT_BY_ID,
@@ -38,9 +39,10 @@ export class GatheringOverlayMethods {
         const home = this.staffHome(e);
         rt.char.teleportTo(home.x, home.y);
       }
-      if (this.view === "cultivation" && this.session !== "running") this.seatForNight();
+      if (this.view === "cultivation") this.seatForNight();
       this.log(`${e.name}采集归来`);
     }
+    if (changed) this.refreshBoothVisibility();
     if (changed && this.overlay && this.overlay === this.gatheringOverlayLayer) this.buildGatheringOverlay();
   }
 
@@ -53,29 +55,34 @@ export class GatheringOverlayMethods {
       this.showHint(`${e.name}${this.isGathering(e.id) ? "还在别处采集" : "正在闭关或护法"}`);
       return;
     }
-    if (this.staffRt.get(e.id)?.task) {
-      this.showHint(`${e.name}手上有活，等闲下来再派`);
+    const doAssign = () => {
+      this.settleAllCultivation();
+      const amount = getGatherYield(e.stars.jiyuan, ingredientId);
+      this.gathering[spotId] = { employeeId: e.id, ingredientId, startedAt: Date.now() };
+      this.inventory = adjustIngredient(this.inventory, ingredientId, amount);
+      const rt = this.staffRt.get(e.id);
+      if (rt) {
+        rt.task = null;
+        rt.char.setCarrying(false);
+        rt.char.setVisible(false);
+      }
+      this.staffDidWork(e);
+      this.notifyTask("gather");
+      const name = INGREDIENT_BY_ID[ingredientId].name;
+      const lines = GAME.gathering.lines;
+      const line = lines[Math.floor(Math.random() * lines.length) % lines.length];
+      this.log(`${e.name}去${spot.name}采${name}，得 ${amount} 份`);
+      this.showEventToast(`${e.name}：「${line}」${name} ×${amount}`, true);
+      playSfx("click");
+      this.save();
+      this.buildGatheringOverlay();
+    };
+    if (e.assignment === "idle" && !this.staffRt.get(e.id)?.task) {
+      doAssign();
       return;
     }
-    const amount = getGatherYield(e.stars.jiyuan, ingredientId);
-    this.gathering[spotId] = { employeeId: e.id, ingredientId, startedAt: Date.now() };
-    this.inventory = adjustIngredient(this.inventory, ingredientId, amount);
-    const rt = this.staffRt.get(e.id);
-    if (rt) {
-      rt.task = null;
-      rt.char.setCarrying(false);
-      rt.char.setVisible(false);
-    }
-    this.staffDidWork(e);
-    this.notifyTask("gather");
-    const name = INGREDIENT_BY_ID[ingredientId].name;
-    const lines = GAME.gathering.lines;
-    const line = lines[Math.floor(Math.random() * lines.length) % lines.length];
-    this.log(`${e.name}去${spot.name}采${name}，得 ${amount} 份`);
-    this.showEventToast(`${e.name}：「${line}」${name} ×${amount}`, true);
-    playSfx("click");
-    this.save();
-    this.buildGatheringOverlay();
+    const busy = this.staffRt.get(e.id)?.task ? "手上有活" : `正在${this.placeLabel(e)}`;
+    this.showConfirm(`${e.name}${busy}，派去采集会中断当前的事。`, doAssign);
   }
 
   /** 二次确认状态：5 秒内再点同一个按钮才算确认。 */
@@ -323,18 +330,18 @@ export class GatheringOverlayMethods {
       });
 
       layer.add(this.add.text(40, 820, "派谁去？", { fontSize: "15px", color: "#8a7a62" }));
-      const idle = this.workforce().filter((e) => !this.isAway(e.id) && !this.staffRt.get(e.id)?.task);
+      const candidates = this.workforce().filter((e) => !this.isAway(e.id));
       const pick =
-        idle.find((e) => e.id === this.gatheringPick) ??
-        idle.reduce<Employee | undefined>((best, e) => (!best || e.stars.jiyuan > best.stars.jiyuan ? e : best), undefined);
+        candidates.find((e) => e.id === this.gatheringPick) ??
+        candidates.reduce<Employee | undefined>((best, e) => (!best || e.stars.jiyuan > best.stars.jiyuan ? e : best), undefined);
       if (!pick) {
-        layer.add(this.add.text(40, 846, "没有空闲伙计——都出门或在忙。", { fontSize: "17px", color: "#ff9a8a" }));
+        layer.add(this.add.text(40, 846, "没有人可派——都在采集、闭关或护法。", { fontSize: "17px", color: "#ff9a8a" }));
       }
-      idle.forEach((e, k) => {
+      candidates.forEach((e, k) => {
         const on = e === pick;
         layer.add(
           this.add
-            .text(40 + (k % 4) * 160, 846 + Math.floor(k / 4) * 46, `${e.name} · 机缘${e.stars.jiyuan}`, {
+            .text(40 + (k % 4) * 160, 846 + Math.floor(k / 4) * 46, `${e.name}·${ASSIGNMENT_NAMES[e.assignment]} 机${e.stars.jiyuan}`, {
               fontSize: "15px",
               color: on ? "#ffe6a8" : "#dfe8f4",
               backgroundColor: on ? "#5a4a1a" : "#2e3a4a",

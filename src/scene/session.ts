@@ -230,7 +230,7 @@ export class SessionMethods {
     });
   }
 
-  /** 进修炼视图；营业可以继续在后台跑，这时法坛上没有人。 */
+  /** 进修炼视图；营业可以继续在后台跑，修炼的人仍坐在法坛上。 */
   enterCultivationView(this: TavernScene) {
     if (this.transitioning) return;
     const apply = () => {
@@ -240,7 +240,7 @@ export class SessionMethods {
       const cam = this.cameras.main;
       cam.centerOn(CAMERA_CLOSED_X, SCREEN_H / 2);
       cam.setZoom(1);
-      if (this.session !== "running") this.seatForNight();
+      this.seatForNight();
       this.positionUi(false);
       this.refreshHud();
     };
@@ -269,6 +269,11 @@ export class SessionMethods {
     if (this.session !== "idle") return;
     const menu = this.getMenuDishes();
     if (menu.length === 0 || !menu.some((dish) => hasRecipe(this.inventory, dish.recipe)) || this.transitioning) return;
+    if (this.businessCount() === 0) {
+      this.showHint("还没有人当班，先去【指派】安排");
+      this.buildAssignmentOverlay();
+      return;
+    }
     this.destroyOverlay();
     this.stopCelebration();
     this.transitioning = true;
@@ -306,7 +311,7 @@ export class SessionMethods {
         rt.char.setCarrying(false);
         rt.char.setMeditating(false);
         rt.char.setDepth(20);
-        if (this.isAway(e.id)) {
+        if (this.isAway(e.id) || e.assignment === "cultivating") {
           rt.char.setVisible(false);
           continue;
         }

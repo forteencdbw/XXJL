@@ -50,6 +50,13 @@ export const GAME = {
    */
   tasks: [
     {
+      id: "assign_shopkeeper",
+      title: "安排去处",
+      desc: "掌柜默认空闲。去【指派】页把掌柜派去营业，再开张；营业、空闲、修炼三种去处随时可改。",
+      objective: { kind: "assign", text: "把掌柜派去营业", target: 1 },
+      reward: { coins: 5 },
+    },
+    {
       id: "open_shop",
       title: "开张大吉",
       desc: "点【营业】打开今日菜单，选好菜后开张；倒计时归零就会打烊。",
@@ -614,7 +621,7 @@ export function validateConfig(cfg: GameConfig): string[] {
   });
   if (cfg.gathering.cooldownMs < 1000) errors.push("gathering.cooldownMs 至少 1000 毫秒");
   const goalKinds = new Set([
-    "start_session", "serve", "open_gather", "gather", "open_warehouse",
+    "assign", "start_session", "serve", "open_gather", "gather", "open_warehouse",
     "hire", "job_change", "goal_met", "loan", "level", "floors", "reputation", "realm",
   ]);
   const taskIds = new Set(cfg.tasks.map((t) => t.id));
