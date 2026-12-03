@@ -184,10 +184,10 @@ export class UiMethods {
     this.settingsButton.setText("设置");
 
     // 营业视图底部四格均分：开张/营业中/结算 · 伙计 · 加速 · 返回
-    // 按屏幕宽算格子，左右各留 12px，避免最外侧按钮贴边
-    const barCell = SCREEN_W / 4;
-    const slot = (i: number) => barCell * (i + 0.5);
-    const barW = barCell - 24;
+    // 左右外边距与格间都留 32 设计 px，最外侧按钮不再贴画布边
+    const gap = 32;
+    const barW = (SCREEN_W - gap * 5) / 4;
+    const slot = (i: number) => gap + barW / 2 + i * (barW + gap);
     this.businessOpenButton = this.addBarButton(
       slot(0),
       1186,
@@ -208,7 +208,7 @@ export class UiMethods {
     this.cultivationPageButton = this.addUiButton(170, 1186, () => this.buildCultivationOverlay(), { x: 30, y: 28 }, 6, "22px");
     this.cultivationPageButton.setBackgroundColor("#3a2e4a");
     this.cultivationPageButton.setText("修为");
-    this.cultivationHomeButton = this.addUiButton(550, 1186, () => this.enterHome(), { x: 24, y: 28 }, 6, "22px");
+    this.cultivationHomeButton = this.addUiButton(530, 1186, () => this.enterHome(), { x: 24, y: 28 }, 6, "22px");
     this.cultivationHomeButton.setBackgroundColor("#2a2418");
     this.cultivationHomeButton.setText("返回主界面");
 
@@ -228,18 +228,22 @@ export class UiMethods {
       .setOrigin(0.5)
       .setLetterSpacing(3);
     this.navPanel.add(this.navTitle);
-    const col = (i: number) => 50 + i * 105;
+    // 七张管理卡均分在安全框内：原来 50+i*105、宽 90，最后一张右缘到 725，会出画布
+    const navGap = 10;
+    const navW = 84;
+    const navLeft = (SCREEN_W - (navW * 7 + navGap * 6)) / 2;
+    const col = (i: number) => navLeft + navW / 2 + i * (navW + navGap);
     const row = NIGHT_PANEL_Y + 130;
-    this.addNavCard(col(0), row, "指派", () => this.buildAssignmentOverlay(), 90, 17);
+    this.addNavCard(col(0), row, "指派", () => this.buildAssignmentOverlay(), navW, 17);
     this.staffButton = this.addNavCard(col(1), row, "伙计", () => {
       this.staffNotice = "";
       this.buildStaffOverlay();
-    }, 90, 17);
-    this.upgradeButton = this.addNavCard(col(2), row, "营造 Lv1", () => this.buildBuildOverlay(), 90, 17);
-    this.bankButton = this.addNavCard(col(3), row, "灵石商行", () => this.buildBankOverlay(), 90, 17);
-    this.warehouseButton = this.addNavCard(col(4), row, "仓库", () => this.buildWarehouseOverlay(), 90, 17);
-    this.addNavCard(col(5), row, "账簿", () => this.buildRecordOverlay(), 90, 17);
-    this.addNavCard(col(6), row, "存档", () => this.openSaveDialog("export"), 90, 17);
+    }, navW, 17);
+    this.upgradeButton = this.addNavCard(col(2), row, "营造 Lv1", () => this.buildBuildOverlay(), navW, 17);
+    this.bankButton = this.addNavCard(col(3), row, "灵石商行", () => this.buildBankOverlay(), navW, 17);
+    this.warehouseButton = this.addNavCard(col(4), row, "仓库", () => this.buildWarehouseOverlay(), navW, 17);
+    this.addNavCard(col(5), row, "账簿", () => this.buildRecordOverlay(), navW, 17);
+    this.addNavCard(col(6), row, "存档", () => this.openSaveDialog("export"), navW, 17);
 
     this.buildFloorTabs();
     this.buildBoothVisuals();
