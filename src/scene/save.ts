@@ -60,6 +60,12 @@ export class SaveMethods {
         ingredientId: s.ingredientId,
       })),
       eventsDone: this.eventsThisSession,
+      specials: this.specialScript.map((s) => ({
+        atMs: s.atMs,
+        guest: { id: s.guest.id, name: s.guest.name, text: s.guest.text, coins: s.guest.coins, ingredients: s.guest.ingredients },
+        ingredientId: s.ingredientId,
+      })),
+      specialsDone: this.specialsThisSession,
       served: this.sessionServed,
       credited: this.sessionCredited,
     };
@@ -114,6 +120,8 @@ export class SaveMethods {
     this.eventTimes = s.events.map((e) => e.atMs);
     this.eventScript = s.events;
     this.eventsThisSession = s.eventsDone;
+    this.specialScript = s.specials.map((sp) => ({ atMs: sp.atMs, guest: { ...sp.guest, minRepLevel: 1, weight: 1 }, ingredientId: sp.ingredientId }));
+    this.specialsThisSession = s.specialsDone;
     this.session = Date.now() >= s.endsAt ? "ended" : "running";
     this.interruptedSession = true;
     // 离线期间到了打烊时刻：收益与声望在这里补记一次

@@ -310,6 +310,28 @@ export class PatronMethods {
     if (rare) this.showEventToast(`${name}（${kind.name}）亲临门外`, true);
   }
 
+  /** 特殊客人到店：纯表演的贵客，走到门口说一句话再离开；收益打烊时结算。 */
+  showSpecialGuest(this: TavernScene) {
+    const scripted = this.specialScript[this.specialsThisSession];
+    this.specialsThisSession += 1;
+    if (!scripted) return;
+    const guest = scripted.guest;
+    const char = new Character(this, 980, ACTOR_Y, 0xe8e0c8, 0xdfe6ff, true, "elder");
+    char.displayName = guest.name;
+    char.setVisible(this.view === "business");
+    char.setAura(0xffe08a, 1, 0.45);
+    char.walkTo(320, ACTOR_Y, 2600, () => {
+      if (!char.active) return;
+      char.say(guest.text);
+      this.log(`【贵客】${guest.name}：${guest.text}`);
+      this.showEventToast(`【贵客】${guest.name}`, true);
+      playSfx("event");
+      this.time.delayedCall(3200, () => {
+        if (char.active) this.patronWalk(char, null, 900, false, () => char.destroy());
+      });
+    });
+  }
+
   /** 随机事件：开张时已掷定，营业中只演出与记见闻录，打烊时统一入账（ADR-0026）。 */
   triggerRandomEvent(this: TavernScene) {
     const scripted = this.eventScript[this.eventsThisSession];

@@ -691,6 +691,38 @@ export function applyEvent(event: RandomEventDef, state: EventState, ingredientI
   };
 }
 
+// ===== 特殊客人（ADR-0026）=====
+export interface SpecialGuestDef {
+  id: string;
+  name: string;
+  text: string;
+  coins: number;
+  ingredients: number;
+  /** 声望等级 1–9 达到这一级才进池子 */
+  minRepLevel: number;
+  weight: number;
+}
+
+export const SPECIAL_GUESTS: SpecialGuestDef[] = C.specialGuests.pool;
+
+/** 当前声望等级下已解锁的特殊客人池。 */
+export function unlockedSpecialGuests(reputation: number): SpecialGuestDef[] {
+  const level = getRepLevel(reputation);
+  return SPECIAL_GUESTS.filter((g) => g.minRepLevel <= level);
+}
+
+/** 按权重抽一位特殊客人；池子为空返回 null。roll 取 [0,1)。 */
+export function pickSpecialGuest(pool: SpecialGuestDef[], roll: number): SpecialGuestDef | null {
+  if (pool.length === 0) return null;
+  const total = pool.reduce((sum, g) => sum + g.weight, 0);
+  let cursor = Math.min(0.999999, Math.max(0, roll)) * total;
+  for (const g of pool) {
+    cursor -= g.weight;
+    if (cursor < 0) return g;
+  }
+  return pool[pool.length - 1];
+}
+
 // ===== 每日收益与灯会 =====
 /** 每天的店面租金，按等级缓慢上涨；结算时扣除。 */
 export function getDailyRent(level: number): number {

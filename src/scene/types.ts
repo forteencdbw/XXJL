@@ -1,7 +1,7 @@
 // 场景内共享的类型：雅座、排队食客、进度、存档结构等。
 import Phaser from "phaser";
 import type { BoothData } from "../booth";
-import type { PatronKind, RandomEventDef } from "../logic";
+import type { PatronKind, RandomEventDef, SpecialGuestDef } from "../logic";
 import { Character } from "./Character";
 
 /** 当前看到的画面：主界面 / 选菜单 / 营业 / 修炼。 */
@@ -54,6 +54,13 @@ export interface ScriptedEvent {
   atMs: number;
   event: RandomEventDef;
   /** 涉及食材时，开张时已定下是哪一味 */
+  ingredientId: string | null;
+}
+
+/** 开张时预生成的一位特殊客人：到点只演出，打烊时结算。 */
+export interface ScriptedSpecial {
+  atMs: number;
+  guest: SpecialGuestDef;
   ingredientId: string | null;
 }
 

@@ -34,6 +34,14 @@ describe("存档编解码", () => {
         },
       ],
       eventsDone: 0,
+      specials: [
+        {
+          atMs: 8000,
+          guest: { id: "wine", name: "醉剑仙", text: "来", coins: 8, ingredients: 0 },
+          ingredientId: null,
+        },
+      ],
+      specialsDone: 1,
       served: 3,
       credited: false,
     };

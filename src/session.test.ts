@@ -2,9 +2,13 @@ import { describe, expect, it } from "vitest";
 import { GAME } from "./config";
 import {
   DISHES,
+  SPECIAL_GUESTS,
   estimateSessionDurationMs,
   estimateSessionRevenue,
+  getRepLevel,
+  pickSpecialGuest,
   reputationFromRevenue,
+  unlockedSpecialGuests,
 } from "./logic";
 import type { SessionInput } from "./logic";
 
@@ -115,5 +119,27 @@ describe("营业收益（ADR-0026）", () => {
     expect(reputationFromRevenue(0)).toBe(0);
     expect(reputationFromRevenue(10 * GAME.revenue.coinsPerRep)).toBe(10);
     expect(reputationFromRevenue(-5)).toBe(0);
+  });
+});
+
+
+describe("特殊客人（ADR-0026）", () => {
+  it("池子按声望等级解锁，低等级看不到高门槛的客人", () => {
+    const low = unlockedSpecialGuests(0);
+    expect(low.length).toBeGreaterThan(0);
+    expect(low.every((g) => g.minRepLevel <= getRepLevel(0))).toBe(true);
+    expect(low.some((g) => g.minRepLevel >= 7)).toBe(false);
+    const high = unlockedSpecialGuests(99999);
+    expect(high.length).toBe(SPECIAL_GUESTS.length);
+  });
+
+  it("按权重抽人，空池返回 null", () => {
+    const pool = SPECIAL_GUESTS.filter((g) => g.minRepLevel <= 1);
+    for (const roll of [0, 0.3, 0.999]) {
+      const guest = pickSpecialGuest(pool, roll);
+      expect(guest).not.toBeNull();
+      expect(pool).toContain(guest);
+    }
+    expect(pickSpecialGuest([], 0.5)).toBeNull();
   });
 });

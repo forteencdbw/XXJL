@@ -49,6 +49,23 @@ function sanitizeSession(raw: unknown): SessionSnapshot | undefined {
         ingredientId: typeof e.ingredientId === "string" ? e.ingredientId : null,
       };
     });
+  const specials = (Array.isArray(s.specials) ? s.specials : [])
+    .map((e) => (e && typeof e === "object" ? (e as Record<string, unknown>) : null))
+    .filter((e): e is Record<string, unknown> => !!e && Number.isFinite(e.atMs) && !!e.guest && typeof e.guest === "object")
+    .map((e) => {
+      const g = e.guest as Record<string, unknown>;
+      return {
+        atMs: n(e.atMs),
+        guest: {
+          id: typeof g.id === "string" ? g.id : "",
+          name: typeof g.name === "string" ? g.name : "贵客",
+          text: typeof g.text === "string" ? g.text : "",
+          coins: Math.trunc(Number(g.coins) || 0),
+          ingredients: Math.trunc(Number(g.ingredients) || 0),
+        },
+        ingredientId: typeof e.ingredientId === "string" ? e.ingredientId : null,
+      };
+    });
   return {
     day: Math.max(1, n(s.day)),
     startedAt,
@@ -57,6 +74,8 @@ function sanitizeSession(raw: unknown): SessionSnapshot | undefined {
     menu,
     events,
     eventsDone: n(s.eventsDone),
+    specials,
+    specialsDone: n(s.specialsDone),
     served: n(s.served),
     credited: s.credited === true,
   };
@@ -67,6 +86,15 @@ export interface RegularGuest {
   kindId: string;
   wish: string;
   visits: number;
+}
+
+/** 开张时预生成的一位特殊客人（存档里的最小形状）。 */
+export interface SpecialGuestSnapshot {
+  id: string;
+  name: string;
+  text: string;
+  coins: number;
+  ingredients: number;
 }
 
 /** 开张时预生成的一个随机事件（存档里的最小形状）。 */
@@ -88,6 +116,9 @@ export interface SessionSnapshot {
   /** 预生成的事件与已播出的数量，避免读档后重复结算 */
   events: ScriptedEventSnapshot[];
   eventsDone: number;
+  /** 预生成的贵客与已演出的数量 */
+  specials: { atMs: number; guest: SpecialGuestSnapshot; ingredientId: string | null }[];
+  specialsDone: number;
   /** 已演完的食客数，账簿与成就用 */
   served: number;
   /** 收益与声望是否已入账，避免读档后重复给 */

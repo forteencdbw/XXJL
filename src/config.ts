@@ -434,6 +434,21 @@ export const GAME = {
     names: ["阿福", "小满", "石头", "春桃", "二柱", "秋菱", "长庚", "杏儿", "大勇", "青禾", "铁牛", "莲生", "冬瓜", "小鱼", "阿蛮", "柳芽"],
   },
 
+  /** 特殊客人：随声望等级解锁，营业中只表演，打烊时统一结算（ADR-0026） */
+  specialGuests: {
+    /** 每局最多来几位 */
+    maxPerSession: 2,
+    /** 每多少分钟营业时间排一位 */
+    minutesPerGuest: 40,
+    /** 池子按 minRepLevel（声望等级 1–9）解锁；weight 抽取权重 */
+    pool: [
+      { id: "wine_sword", name: "醉剑仙", text: "醉剑仙循着酒香而来，留下几块酒钱", coins: 8, ingredients: 0, minRepLevel: 1, weight: 4 },
+      { id: "pill_envoy", name: "丹阁执事", text: "丹阁执事尝过招牌，留下两味灵材", coins: 0, ingredients: 2, minRepLevel: 2, weight: 3 },
+      { id: "dragon_envoy", name: "龙宫使者", text: "龙宫使者登门，赏了一锭灵石", coins: 18, ingredients: 0, minRepLevel: 4, weight: 2 },
+      { id: "cloud_immortal", name: "云游仙人", text: "云游仙人路过小坐，留下一筐灵材", coins: 0, ingredients: 3, minRepLevel: 7, weight: 1 },
+    ] as { id: string; name: string; text: string; coins: number; ingredients: number; minRepLevel: number; weight: number }[],
+  },
+
   /** 灯会 */
   festival: {
     /** 每几天一次 */
@@ -644,6 +659,12 @@ export function validateConfig(cfg: GameConfig): string[] {
   if (se.perPortionMs <= 0) errors.push("session.perPortionMs 要大于 0");
   if (cfg.revenue.coinsPerRep < 1) errors.push("revenue.coinsPerRep 至少为 1");
   if (cfg.festival.revenueMultiplier <= 0) errors.push("festival.revenueMultiplier 要大于 0");
+  if (cfg.specialGuests.pool.length === 0) errors.push("specialGuests.pool 不能为空");
+  if (cfg.specialGuests.maxPerSession < 0) errors.push("specialGuests.maxPerSession 不能为负");
+  cfg.specialGuests.pool.forEach((g, i) => {
+    if (!(g.weight > 0)) errors.push(`specialGuests.pool[${i}] 的 weight 要大于 0`);
+    if (g.minRepLevel < 1 || g.minRepLevel > 9) errors.push(`specialGuests.pool[${i}].minRepLevel 要在 1–9 之间`);
+  });
   if (!(cfg.clock.dayStartHour >= 0 && cfg.clock.dayStartHour < cfg.clock.dayEndHour && cfg.clock.dayEndHour <= 24))
     errors.push("clock 要满足 0 ≤ dayStartHour < dayEndHour ≤ 24");
   for (const [path, v] of [

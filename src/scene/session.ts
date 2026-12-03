@@ -26,13 +26,15 @@ import {
   pickLossIngredient,
   pickRandomEvent,
   pickRewardIngredient,
+  pickSpecialGuest,
+  unlockedSpecialGuests,
   realSkyColor,
   reputationFromRevenue,
   spreadSchedule,
   updateMeta,
 } from "../logic";
 import type { MenuPortion, SessionInput } from "../logic";
-import type { ScriptedEvent } from "./types";
+import type { ScriptedEvent, ScriptedSpecial } from "./types";
 import { getAncientOnly, getClockStyle } from "../clocksettings";
 import { CAMERA_CLOSED_X, CAMERA_OPEN_X, FLOOR_Y, MAX_EVENTS_PER_SESSION, SCREEN_H, SCREEN_W } from "./constants";
 import type { TavernScene } from "./TavernScene";
@@ -58,6 +60,12 @@ export class SessionMethods {
     }
     if (this.eventsThisSession < this.eventTimes.length && elapsed >= this.eventTimes[this.eventsThisSession]) {
       this.triggerRandomEvent();
+    }
+    if (
+      this.specialsThisSession < this.specialScript.length &&
+      elapsed >= this.specialScript[this.specialsThisSession].atMs
+    ) {
+      this.showSpecialGuest();
     }
 
     this.queue = this.queue.filter((patron) => {
@@ -392,6 +400,26 @@ export class SessionMethods {
       this.eventTimes = spreadSchedule(eventCount, durationMs);
       this.eventsThisSession = 0;
       this.eventScript = this.eventTimes.map((atMs) => this.rollEventScript(atMs));
+      // 特殊客人：按声望解锁池子抽取，营业中只演出，打烊时结算
+      const guestCount = Math.min(
+        GAME.specialGuests.maxPerSession,
+        Math.max(1, Math.floor(minutes / GAME.specialGuests.minutesPerGuest)),
+      );
+      const guestPool = unlockedSpecialGuests(this.reputation);
+      this.specialScript =
+        guestCount > 0
+          ? spreadSchedule(guestCount, durationMs)
+              .map((atMs) => {
+                const guest = pickSpecialGuest(guestPool, Math.random());
+                return guest
+                  ? { atMs, guest, ingredientId: guest.ingredients > 0 ? pickRewardIngredient() : null }
+                  : null;
+              })
+              .filter((s): s is ScriptedSpecial => s !== null)
+          : [];
+      this.specialsThisSession = 0;
+      this.lastSpecialLines = [];
+      this.lastSpecialCoins = 0;
       this.grantDailyGift();
       this.notifyTask("start_session");
       // 开局先落一次快照：关页期间营业照墙钟继续
@@ -485,6 +513,7 @@ export class SessionMethods {
     this.displayedCoins = this.coins;
     playSfx("close");
     this.log("打烊，今日营业结束");
+    this.lastSpecialLines = this.settleSessionSpecials();
     this.lastScriptLines = this.settleSessionScript();
     this.lastWages = this.settleWages();
     this.lastLoanDues = this.settleLoans();
@@ -508,6 +537,30 @@ export class SessionMethods {
     this.buildSettlementOverlay();
     this.menuAtOpen = [];
     this.save();
+  }
+
+  /** 特殊客人统一入账，返回结算单明细。 */
+  settleSessionSpecials(this: TavernScene): string[] {
+    const lines: string[] = [];
+    let coins = 0;
+    let stock = { ...this.inventory };
+    for (const s of this.specialScript) {
+      coins += s.guest.coins;
+      if (s.guest.ingredients !== 0 && s.ingredientId) {
+        stock = adjustIngredient(stock, s.ingredientId, s.guest.ingredients);
+      }
+      const parts: string[] = [];
+      if (s.guest.coins !== 0) parts.push(`灵石 +${s.guest.coins}`);
+      if (s.guest.ingredients !== 0 && s.ingredientId) {
+        parts.push(`${INGREDIENT_BY_ID[s.ingredientId].name} +${s.guest.ingredients}`);
+      }
+      lines.push(`【贵客】${s.guest.name}：${s.guest.text}${parts.length ? `（${parts.join("，")}）` : ""}`);
+    }
+    this.coins += coins;
+    this.lastSpecialCoins = coins;
+    this.inventory = stock;
+    this.displayedCoins = this.coins;
+    return lines;
   }
 
   /** 把本局预生成的事件统一入账，返回结算单明细；只在这里改灵石与食材。 */

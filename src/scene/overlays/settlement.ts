@@ -39,7 +39,8 @@ export class SettlementOverlayMethods {
     const totalWage = this.lastWages.reduce((sum, w) => sum + w.wage, 0);
     const totalLoan = this.lastLoanDues.reduce((sum, d) => sum + d.due, 0);
     const totalRent = this.lastRent;
-    const netIncome = this.sessionRevenue + this.lastScriptCoins - totalWage - totalLoan - totalRent;
+    const scriptCoins = this.lastScriptCoins + this.lastSpecialCoins;
+    const netIncome = this.sessionRevenue + scriptCoins - totalWage - totalLoan - totalRent;
     const menuLines = this.menuAtOpen
       .map((m) => {
         const dish = DISHES.find((d) => d.id === m.dishId);
@@ -66,6 +67,7 @@ export class SettlementOverlayMethods {
     // 卡片高度按明细行数算，保证内容不溢出
     const cardHeight =
       212 +
+      (this.lastSpecialLines.length > 0 ? 30 + this.lastSpecialLines.length * 26 + 10 : 0) +
       (this.lastScriptLines.length > 0 ? 30 + this.lastScriptLines.length * 26 + 10 : 0) +
       (this.lastWages.length > 0 ? 30 + this.lastWages.length * 28 + 10 : 0) +
       (this.lastLoanDues.length > 0 ? 30 + this.lastLoanDues.length * 28 + 10 : 0) +
@@ -87,11 +89,21 @@ export class SettlementOverlayMethods {
       this.add.text(
         left,
         158,
-        `演出 ${this.sessionServed} 位 · 本局收入 ${this.sessionRevenue} · 事件 ${this.lastScriptCoins >= 0 ? "+" : ""}${this.lastScriptCoins} · 支出 ${totalWage + totalLoan + totalRent}`,
+        `演出 ${this.sessionServed} 位 · 本局收入 ${this.sessionRevenue} · 贵客/事件 ${scriptCoins >= 0 ? "+" : ""}${scriptCoins} · 支出 ${totalWage + totalLoan + totalRent}`,
         { fontSize: "17px", color: "#c8b8a0" },
       ),
     );
     let y = 212;
+
+    if (this.lastSpecialLines.length > 0) {
+      panel.add(this.add.text(left, y, "贵客结算", { fontSize: "18px", color: "#aaaaaa" }));
+      y += 30;
+      for (const line of this.lastSpecialLines) {
+        panel.add(this.add.text(left + 16, y, line, { fontSize: "17px", color: "#e8e0c8", wordWrap: { width: 520 } }));
+        y += 26;
+      }
+      y += 10;
+    }
 
     if (this.lastScriptLines.length > 0) {
       panel.add(this.add.text(left, y, "事件结算", { fontSize: "18px", color: "#aaaaaa" }));

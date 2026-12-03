@@ -7,7 +7,7 @@ import { newTaskState } from "../tasks";
 import type { TaskState } from "../tasks";
 import { Character } from "./Character";
 import { AUTOSAVE_MS, CAMERA_CLOSED_X, SCREEN_H, USE_VECTOR_TITLE } from "./constants";
-import type { BarButton, Booth, BoothVisual, QueuedPatron, RegularGuest, SceneView, ScriptedEvent, SessionPhase, StaffRuntime, TapText } from "./types";
+import type { BarButton, Booth, BoothVisual, QueuedPatron, RegularGuest, SceneView, ScriptedEvent, ScriptedSpecial, SessionPhase, StaffRuntime, TapText } from "./types";
 import { TextureMethods } from "./textures";
 import { TitleMethods } from "./title";
 import { HomeMethods } from "./home";
@@ -201,6 +201,9 @@ export class TavernScene extends Phaser.Scene {
   /** 开张时预生成的随机事件：时刻、事件与涉及的食材（ADR-0026）。 */
   eventScript: ScriptedEvent[] = [];
   eventsThisSession = 0;
+  /** 开张时预生成的特殊客人。 */
+  specialScript: ScriptedSpecial[] = [];
+  specialsThisSession = 0;
   /** HUD 上显示的灵石数，收益到账时从这里滚动到真实值。 */
   displayedCoins = STARTING_COINS;
   lastWages: { name: string; stars: number; wage: number }[] = [];
@@ -208,6 +211,9 @@ export class TavernScene extends Phaser.Scene {
   lastScriptLines: string[] = [];
   /** 本局随机事件对灵石的净增减，结算单的大数字要算进去。 */
   lastScriptCoins = 0;
+  /** 特殊客人的结算明细与灵石净增减。 */
+  lastSpecialLines: string[] = [];
+  lastSpecialCoins = 0;
   lastLoanDues: { name: string; due: number }[] = [];
   lastRent = 0;
   activeLoans: { name: string; remaining: number; periodsLeft: number }[] = [];
