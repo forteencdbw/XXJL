@@ -111,17 +111,26 @@ export class SessionMethods {
     }
   }
 
-  /** 到点打烊：本局锁定的收益入账、按收益折算声望，清场等结算（ADR-0026）。 */
-  finishSession(this: TavernScene) {
-    if (this.session !== "running") return;
-    this.speedupConfirm = null;
-    const revenue = this.sessionEstimate?.total ?? 0;
+  /** 收益与声望入账：本地打烊与离线补记共用，credited 保证只记一次。 */
+  creditSessionRevenue(this: TavernScene) {
+    if (this.sessionCredited) return;
+    const revenue = this.sessionEstimate?.total ?? this.sessionRevenue;
     this.sessionRevenue = revenue;
     this.coins += revenue;
     this.displayedCoins = this.coins;
     const rep = reputationFromRevenue(revenue);
     this.reputation = gainReputation(this.reputation, rep);
     this.repGainedToday = rep;
+    this.sessionCredited = true;
+    this.save();
+  }
+
+  /** 到点打烊：本局锁定的收益入账、按收益折算声望，清场等结算（ADR-0026）。 */
+  finishSession(this: TavernScene) {
+    if (this.session !== "running") return;
+    this.speedupConfirm = null;
+    this.sessionRevenue = this.sessionEstimate?.total ?? 0;
+    this.creditSessionRevenue();
     this.session = "ended";
     if (this.focusing) this.returnFromFocus();
     this.queue.forEach((patron) => patron.char.destroy());
@@ -138,7 +147,7 @@ export class SessionMethods {
       rt.char.setCarrying(false);
     });
     this.notifyTask("session_done");
-    this.log(`营业结束，本局收入 ${revenue} 灵石`);
+    this.log(`营业结束，本局收入 ${this.sessionRevenue} 灵石`);
     this.showEventToast("营业结束", true);
     // 待结算也落盘：关页不能丢掉这一局的收益
     this.save();
@@ -308,6 +317,7 @@ export class SessionMethods {
       this.sessionDurationMs = durationMs;
       this.sessionEstimate = estimate;
       this.menuAtOpen = menu;
+      this.sessionCredited = false;
 
       this.queue.forEach((p) => p.char.destroy());
       this.queue = [];
@@ -482,6 +492,7 @@ export class SessionMethods {
     // 结算完成后这一局就结束了
     this.session = "idle";
     this.sessionEstimate = null;
+    this.sessionCredited = false;
     this.startCelebration();
     this.buildSettlementOverlay();
     this.menuAtOpen = [];

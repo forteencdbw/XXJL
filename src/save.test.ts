@@ -35,6 +35,7 @@ describe("存档编解码", () => {
       ],
       eventsDone: 0,
       served: 3,
+      credited: false,
     };
     expect(parseSave(JSON.parse(JSON.stringify(s)))?.session).toEqual(s.session);
     const dirty = { ...s, session: { day: 0, startedAt: 5, endsAt: 1, revenue: -5, menu: "x", events: [{}] } };

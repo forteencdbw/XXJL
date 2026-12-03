@@ -144,6 +144,8 @@ export class TavernScene extends Phaser.Scene {
   firstGuestShown = false;
   /** 本局锁定的收益；打烊时才加到灵石上。 */
   sessionRevenue = 0;
+  /** 收益与声望是否已入账（离线到点时在读档里补记）。 */
+  sessionCredited = false;
   day = 1;
   ascensions = 0;
   suppressSave = false;
@@ -311,7 +313,10 @@ export class TavernScene extends Phaser.Scene {
     this.refreshHud();
     if (this.interruptedSession) {
       this.interruptedSession = false;
-      this.showEventToast("上次营业中途离开，已按提前打烊处理", true);
+      this.showEventToast(
+        this.session === "running" ? "营业仍在继续，按现实时间走" : "上次的营业已结束，进店结算",
+        true,
+      );
     }
     // 离线修为补算到这里 UI 已建好；离开久了会弹「修行所得」盖住上面那条提示
     this.showAwaySummary();

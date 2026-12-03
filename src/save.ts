@@ -58,6 +58,7 @@ function sanitizeSession(raw: unknown): SessionSnapshot | undefined {
     events,
     eventsDone: n(s.eventsDone),
     served: n(s.served),
+    credited: s.credited === true,
   };
 }
 
@@ -89,6 +90,8 @@ export interface SessionSnapshot {
   eventsDone: number;
   /** 已演完的食客数，账簿与成就用 */
   served: number;
+  /** 收益与声望是否已入账，避免读档后重复给 */
+  credited: boolean;
 }
 
 export interface SaveData {

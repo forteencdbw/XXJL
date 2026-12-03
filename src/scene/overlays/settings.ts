@@ -23,7 +23,7 @@ export class SettingsOverlayMethods {
       ["ancient", "古制"],
       ["digital", "数字"],
     ] as const).forEach(([value, label], i) => {
-      const x = 220 + i * 140;
+      const x = 270 + i * 140;
       const on = style === value;
       const card = this.add
         .rectangle(x, 512, 120, 54, on ? 0x3a1a14 : 0x14100c)

@@ -61,6 +61,7 @@ export class SaveMethods {
       })),
       eventsDone: this.eventsThisSession,
       served: this.sessionServed,
+      credited: this.sessionCredited,
     };
   }
 
@@ -109,11 +110,16 @@ export class SaveMethods {
     this.sessionEstimate = { total: s.revenue, items: [] };
     this.menuAtOpen = s.menu;
     this.sessionServed = s.served;
+    this.sessionCredited = s.credited;
     this.eventTimes = s.events.map((e) => e.atMs);
     this.eventScript = s.events;
     this.eventsThisSession = s.eventsDone;
     this.session = Date.now() >= s.endsAt ? "ended" : "running";
     this.interruptedSession = true;
+    // 离线期间到了打烊时刻：收益与声望在这里补记一次
+    if (this.session === "ended" && !this.sessionCredited) {
+      this.creditSessionRevenue();
+    }
     if (this.session === "running") {
       // 表演重新排期，从回来这一刻接着演
       const remaining = Math.max(0, s.endsAt - Date.now());
