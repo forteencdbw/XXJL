@@ -46,7 +46,12 @@ export const NIGHT_STAFF_SEATS = [
   { dx: 0, dy: -110 },
 ];
 
-export const FLOOR_Y = 1010;
+/** 单屏三层剖面：每层的「地面线」世界 Y（1F / 2F / 3F）。 */
+export const FLOOR_BASE_Y = [1090, 760, 430];
+export const floorBaseY = (floor: number) => FLOOR_BASE_Y[Math.max(0, Math.min(2, floor))];
+/** 两侧楼梯的横向位置：角色走到这里换层。 */
+export const STAIR_X = { left: -280, right: 280 };
+export const FLOOR_Y = FLOOR_BASE_Y[0];
 export const ACTOR_Y = FLOOR_Y - 34;
 export const TABLE_X_MIN = -250;
 export const TABLE_X_MAX = 250;

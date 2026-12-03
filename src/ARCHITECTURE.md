@@ -49,7 +49,7 @@ Phaser 3 + TypeScript 竖屏经营游戏。领域词汇见根目录 `GLOSSARY.md
 | 存档在场景侧：打包成存档、赋回场景、读写 localStorage（清洗与默认值在 `src/save.ts`；新增字段靠清洗补默认值，结构不兼容才升版本号，不做迁移） | `scene/save.ts` |
 | 副屏按钮与管理入口搭建（含【指派】）、镜头拖拽、二级页面关闭 | `scene/ui.ts` |
 | 每帧 HUD 文字、按钮状态、雅座进度条、见闻录/提示 | `scene/hud.ts` |
-| 楼层切换、雅座视觉与布局 | `scene/floors.ts` |
+| 单屏三层剖面、雅座视觉与布局、上下楼时的显隐 | `scene/floors.ts`（ADR-0027）；剖面底图在 `scene/textures.ts` 的 `ensureCutawayTexture` |
 | 酒楼内景像素画、窗、灯笼、猫 | `scene/world.ts` |
 | 程序生成贴图（水墨标题、夜修法坛、菜品等） | `scene/textures.ts` |
 | 标题画面、选性别、开场过场（结束后进主界面） | `scene/title.ts` |

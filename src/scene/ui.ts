@@ -110,9 +110,9 @@ export class UiMethods {
       .setDepth(31)
       .setVisible(false);
     this.interiorPixelImage = this.add
-      .image(-360, 0, "ink-interior")
+      .image(-360, 124, "ink-cutaway")
       .setOrigin(0, 0)
-      .setDisplaySize(790, 1280)
+      .setDisplaySize(790, 1026)
       .setDepth(6);
 
     // 顶部 HUD 悬浮条

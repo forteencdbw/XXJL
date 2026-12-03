@@ -107,7 +107,10 @@ export class SessionMethods {
     // 两桌同时用膳时，每 7 秒至少给一次碰杯，不靠随机闲聊撞运气
     if (!this.focusing && time - this.lastClinkAt > 7000) {
       const dining = this.booths.filter((b) => b.state === "dining" && b.patronChar);
-      if (dining.length >= 2) this.showClink(dining[0].patronChar!, dining[1].patronChar!);
+      // 三层同屏后，只让同一层的两人碰杯，避免隔楼对话
+      const first = dining[0];
+      const mate = first ? dining.slice(1).find((b) => b.floor === first.floor) : undefined;
+      if (first?.patronChar && mate?.patronChar) this.showClink(first.patronChar, mate.patronChar);
     }
   }
 
@@ -375,6 +378,9 @@ export class SessionMethods {
       this.patronsSpawned = 0;
       this.repGainedToday = 0;
       this.arrivalTimes = spreadSchedule(this.patronsTotal, durationMs);
+      if (this.arrivalTimes.length) {
+        this.arrivalTimes[0] = Math.min(this.arrivalTimes[0], GAME.session.firstArrivalMs);
+      }
       const eventCount = Math.min(
         MAX_EVENTS_PER_SESSION,
         Math.max(1, Math.floor(minutes / GAME.events.minutesPerEvent)),

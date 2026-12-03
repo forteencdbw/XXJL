@@ -776,6 +776,86 @@ export class TextureMethods {
     tex.setFilter(Phaser.Textures.FilterMode.NEAREST);
   }
 
+  /**
+   * 营业内景改成单屏三层剖面（ADR-0027）：一堵竖切开的墙，三条地板线，
+   * 两侧各一道楼梯。桌位与人物由场景对象画在这三条线上。
+   */
+  ensureCutawayTexture(this: TavernScene) {
+    if (this.textures.exists("ink-cutaway")) return;
+    const W = 395;
+    const H = 513;
+    const tex = this.textures.createCanvas("ink-cutaway", W, H);
+    if (!tex) return;
+    const c = tex.getContext();
+    const px = (x: number, y: number, w: number, h: number, col: string) => {
+      c.fillStyle = col;
+      c.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+    };
+    const dab = (x: number, y: number, w: number, col: string) => {
+      for (let i = 0; i < w; i++) px(x + Math.random() * w, y + Math.random() * 3, 1, 1, col);
+    };
+    // 三条地板线（纹理坐标，2× 显示）：1F 483 / 2F 318 / 3F 153
+    const bases = [483, 318, 153];
+    // 墙面：每层一条横带
+    px(0, 0, W, H, "#2e2118");
+    for (let f = 0; f < 3; f++) {
+      const bottom = bases[f];
+      const top = f === 2 ? 0 : bases[f + 1];
+      px(0, top, W, bottom - top, f === 1 ? "#382820" : "#3a2a20");
+      // 墙板竖缝
+      for (let x = 20; x < W; x += 48) px(x, top, 2, bottom - top, "#2a1c14");
+      for (let i = 0; i < 260; i++) {
+        px(Math.random() * W, top + Math.random() * (bottom - top), 1, 1, Math.random() > 0.5 ? "#302218" : "#422f22");
+      }
+      // 地板与梁
+      px(0, bottom - 3, W, 6, "#5a4330");
+      px(0, bottom + 3, W, 5, "#241a12");
+      px(0, bottom - 8, W, 2, "#6a5238");
+    }
+    // 窗户：每层一到两扇，夜里也透一点暖光
+    const windows: [number, number][] = [
+      [86, 483],
+      [238, 483],
+      [96, 318],
+      [250, 318],
+      [168, 153],
+    ];
+    for (const [wx, base] of windows) {
+      px(wx - 3, base - 116, 51, 61, "#2a1a10");
+      px(wx, base - 113, 45, 55, "#1a2638");
+      px(wx + 2, base - 111, 41, 51, "#d99a4a");
+      px(wx + 2, base - 111, 41, 2, "#f4c878");
+      px(wx + 22, base - 111, 2, 51, "#2a1a10");
+      px(wx + 2, base - 88, 41, 2, "#2a1a10");
+      for (let i = 0; i < 6; i++) px(wx + 6 + i * 5, base - 78 - i * 3, 8, 1, "#3a4a3a");
+      for (let i = 0; i < 16; i++)
+        px(wx + 4 + Math.random() * 37, base - 108 + Math.random() * 44, 1, 1, "#ffd08a");
+      dab(wx - 2, base - 52, 48, "#5a3a24");
+    }
+    // 1F 的门与红帘
+    px(330, 393, 48, 90, "#2a1a10");
+    px(334, 398, 40, 85, "#1a120c");
+    for (let i = 0; i < 3; i++) px(338 + i * 13, 398, 10, 16, i % 2 ? "#8b2f22" : "#a03a2a");
+    // 两侧楼梯：栏杆 + 横档，贯通三层
+    for (const sx of [40, 320]) {
+      px(sx - 7, 0, 2, H, "#5a3a22");
+      px(sx + 7, 0, 2, H, "#5a3a22");
+      for (let yy = 8; yy < H; yy += 10) px(sx - 7, yy, 16, 2, "#7a5a32");
+      // 楼梯口的暖灯
+      px(sx - 3, bases[0] - 148, 6, 6, "#ffb45a");
+      px(sx - 3, bases[1] - 148, 6, 6, "#ffb45a");
+    }
+    // 3F 顶上的屋脊与吊灯
+    px(0, 0, W, 6, "#5a4330");
+    px(190, 10, 2, 26, "#6a4a2a");
+    px(180, 36, 22, 10, "#8b2f22");
+    px(186, 42, 10, 4, "#ffd98a");
+    // 墨点
+    for (let i = 0; i < 500; i++) px(Math.random() * W, Math.random() * H, 1, 1, "#241a12");
+    tex.refresh();
+    tex.setFilter(Phaser.Textures.FilterMode.NEAREST);
+  }
+
   /** 营业内景的像素底：墙、窗、挂画、后柜、灶台、门与地面。 */
   ensureInkInteriorTexture(this: TavernScene) {
     if (this.textures.exists("ink-interior")) return;

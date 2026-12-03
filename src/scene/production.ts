@@ -5,8 +5,9 @@ import { GAME } from "../config";
 import { DISHES, getCookQuality, getEffectiveStars, getStaffDuration, getStoveSpeedFactor, getWalkSpeed, isRarePatron } from "../logic";
 import type { Employee, PatronKind } from "../logic";
 import { finishCooking, finishSeating, finishServing, nextBoothToCook, nextBoothToServe, seatPatron, startCooking, startServing } from "../booth";
-import { ACTOR_Y, COOK_FLOOR_MS, COOK_SPOT, COOK_TAVERN_SHRINK_PER_LEVEL_MS, DOOR_X, FLOOR_Y } from "./constants";
+import { ACTOR_Y, COOK_FLOOR_MS, COOK_SPOT, COOK_TAVERN_SHRINK_PER_LEVEL_MS, floorBaseY, STAIR_X } from "./constants";
 import type { Booth, StaffRuntime } from "./types";
+import type { Character } from "./Character";
 import type { TavernScene } from "./TavernScene";
 
 export type WorkLine = "seat" | "serve" | "cook";
@@ -20,21 +21,38 @@ export class ProductionMethods {
     return (Math.abs(toX - fromX) / getWalkSpeed(getEffectiveStars(e, "seat"))) * 1000;
   }
 
-  /** 员工所在楼层与玩家正在看的楼层一致才显示。 */
+  /** 员工所在楼层（只影响站位与上下楼动画）。 */
   setStaffFloor(this: TavernScene, rt: StaffRuntime, floor: number) {
     rt.floor = floor;
-    rt.char.setVisible(this.view === "business" && floor === this.activeFloor);
   }
 
-  /** 做完一件事回到自己的站位；从楼上下来的先在门口出现。 */
+  /** 上下楼：走到右侧楼梯口，再从目标层同侧出现。 */
+  stairChange(this: TavernScene, char: Character, from: number, floor: number, onArrive: () => void) {
+    if (from === floor) {
+      onArrive();
+      return;
+    }
+    char.walkTo(STAIR_X.right, floorBaseY(from) - 34, 420, () => {
+      char.teleportTo(STAIR_X.right, floorBaseY(floor) - 34);
+      onArrive();
+    });
+  }
+
+  /** 做完一件事回到自己的站位；从楼上下来的先走楼梯回一楼。 */
   sendStaffHome(this: TavernScene, e: Employee, rt: StaffRuntime) {
     rt.task = null;
+    const finish = () => {
+      const home = this.staffHome(e);
+      rt.char.walkTo(home.x, home.y, this.walkMs(e, rt.char.x, home.x));
+    };
     if (rt.floor !== 0) {
-      rt.char.teleportTo(DOOR_X, ACTOR_Y);
-      this.setStaffFloor(rt, 0);
+      this.stairChange(rt.char, rt.floor, 0, () => {
+        this.setStaffFloor(rt, 0);
+        finish();
+      });
+      return;
     }
-    const home = this.staffHome(e);
-    rt.char.walkTo(home.x, home.y, this.walkMs(e, rt.char.x, home.x));
+    finish();
   }
 
   /** 干活时从对应台词池随机说一句；force 为 false 时按概率说，头上已有气泡就不说。 */
@@ -56,16 +74,13 @@ export class ProductionMethods {
       .map((booth, index) => ({ booth, index }))
       .filter(({ booth }) => booth.state === "empty");
     if (emptyBooths.length === 0) return false;
-    let candidates = emptyBooths.filter(({ booth }) => booth.floor === this.activeFloor);
-    if (candidates.length === 0) {
-      const hasEmpty = (floor: number) => emptyBooths.some(({ booth }) => booth.floor === floor);
-      // 稀客往楼上请，寻常客人先坐低层
-      const targetFloor = isRarePatron(first.kind)
-        ? hasEmpty(2) ? 2 : hasEmpty(1) ? 1 : 0
-        : hasEmpty(1) ? 1 : hasEmpty(0) ? 0 : 2;
-      candidates = emptyBooths.filter(({ booth }) => booth.floor === targetFloor);
-      if (candidates.length === 0) return false;
-    }
+    // 稀客往楼上请，寻常客人先坐低层
+    const hasEmpty = (floor: number) => emptyBooths.some(({ booth }) => booth.floor === floor);
+    const targetFloor = isRarePatron(first.kind)
+      ? hasEmpty(2) ? 2 : hasEmpty(1) ? 1 : 0
+      : hasEmpty(1) ? 1 : hasEmpty(0) ? 0 : 2;
+    let candidates = emptyBooths.filter(({ booth }) => booth.floor === targetFloor);
+    if (candidates.length === 0) candidates = emptyBooths;
     // 不总是从最左一张开始，客人分散入座，画面更像一间活着的店
     const { booth, index: boothIndex } = candidates[Math.floor(Math.random() * candidates.length)];
 
@@ -79,18 +94,30 @@ export class ProductionMethods {
     const meetX = patron.char.x - LEAD_GAP;
     const table = this.tablePosition(boothIndex);
     const toDoor = this.walkMs(e, char.x, meetX);
-    const toTable = this.walkMs(e, meetX, table.x - LEAD_GAP);
+    const climb = booth.floor > 0 ? 420 : 0;
+    const toTable = this.walkMs(e, meetX, table.x - LEAD_GAP) + climb;
     rt.task = { kind: "seat", boothIndex, startedAt: this.time.now, duration: toDoor + toTable };
     char.walkTo(meetX, ACTOR_Y, toDoor, () => {
       if (!patron.char.active || rt.task?.boothIndex !== boothIndex) return;
-      // 领去楼上：两人在门口一起上楼，玩家看哪层就在哪层看见他们
-      this.setStaffFloor(rt, booth.floor);
-      patron.char.setVisible(booth.floor === this.activeFloor);
-      char.walkTo(table.x - LEAD_GAP, ACTOR_Y, toTable);
-      patron.char.walkTo(table.x, table.y, toTable);
-      if (isRarePatron(patron.kind)) {
-        patron.char.say(patron.kind.id === "elder" ? "此子有慧根。" : "本座只等一炷香。", "cold");
+      const arrive = () => {
+        this.setStaffFloor(rt, booth.floor);
+        char.walkTo(table.x - LEAD_GAP, table.y, toTable);
+        patron.char.walkTo(table.x, table.y, toTable);
+        if (isRarePatron(patron.kind)) {
+          patron.char.say(patron.kind.id === "elder" ? "此子有慧根。" : "本座只等一炷香。", "cold");
+        }
+      };
+      if (booth.floor === 0) {
+        arrive();
+        return;
       }
+      // 领去楼上：两人一起走到楼梯口，再从目标层的楼梯出现
+      let arrived = 0;
+      const done = () => {
+        if (++arrived === 2) arrive();
+      };
+      this.stairChange(char, rt.floor, booth.floor, done);
+      this.stairChange(patron.char, 0, booth.floor, done);
     });
     this.workSay(e, "seat");
     return true;
@@ -119,20 +146,22 @@ export class ProductionMethods {
     if (this.focusChar === leaver) this.returnFromFocus();
     leaver.setDining(false);
     leaver.setSeated(false);
-    this.patronWalk(leaver, kind, 440, angry, () => leaver.destroy());
+    // 从所在楼层走楼梯回一楼，再从门口离开
+    this.stairChange(leaver, booth.floor, 0, () => {
+      this.patronWalk(leaver, kind, 440, angry, () => leaver.destroy());
+    });
   }
 
   /** 入座时在桌上方飘出这一桌的订单，避免玩家只看到队列数字变化。 */
   showBoothOrder(this: TavernScene, index: number) {
     const booth = this.booths[index];
-    if (booth.floor !== this.activeFloor) return;
     const table = this.tablePosition(index);
     const wish = DISHES.find((dish) => dish.id === booth.patronWish)?.name;
     const guest = booth.patronKind?.name ?? "食客";
     const cam = this.cameras.main;
     const toastX = Phaser.Math.Clamp(table.x, cam.scrollX + 150, cam.scrollX + 570);
     const toast = this.add
-      .text(toastX, FLOOR_Y - 280, wish ? `${guest}入座：想吃${wish}` : `${guest}入座`, {
+      .text(toastX, table.y - 170, wish ? `${guest}入座：想吃${wish}` : `${guest}入座`, {
         fontSize: "16px",
         color: "#ffe8a0",
         backgroundColor: "#1b2440",
@@ -142,7 +171,7 @@ export class ProductionMethods {
       .setDepth(30);
     this.tweens.add({
       targets: toast,
-      y: FLOOR_Y - 316,
+      y: table.y - 206,
       alpha: 0,
       duration: 1300,
       ease: "Sine.easeOut",
@@ -206,13 +235,16 @@ export class ProductionMethods {
     const table = this.tablePosition(index);
     const dropX = table.x + LEAD_GAP;
     const toStove = this.walkMs(e, char.x, COOK_SPOT.x);
-    const toTable = this.walkMs(e, COOK_SPOT.x, dropX);
+    const climb = booth.floor > 0 ? 420 : 0;
+    const toTable = this.walkMs(e, COOK_SPOT.x, dropX) + climb;
     rt.task = { kind: "serve", boothIndex: index, startedAt: this.time.now, duration: toStove + toTable };
     char.walkTo(COOK_SPOT.x, ACTOR_Y, toStove, () => {
       if (rt.task?.boothIndex !== index) return;
       char.setCarrying(true);
-      this.setStaffFloor(rt, booth.floor);
-      char.walkTo(dropX, ACTOR_Y, toTable);
+      this.stairChange(char, rt.floor, booth.floor, () => {
+        this.setStaffFloor(rt, booth.floor);
+        char.walkTo(dropX, table.y, toTable);
+      });
     });
     this.workSay(e, "serve");
     return true;

@@ -251,6 +251,8 @@ export class TavernScene extends Phaser.Scene {
   focusTimer?: Phaser.Time.TimerEvent;
   /** 两桌同时用膳时的碰杯节流，保证不靠 5.6 秒随机闲聊也能看到。 */
   lastClinkAt = 0;
+  /** 庆祝跳跃前的基准 Y，结束时按人还原（三层同屏后不能再统一回到一楼）。 */
+  celebrationBaseY = new Map<Character, number>();
   focusChar?: Character;
   focusCaption?: Phaser.GameObjects.Text;
   focusOverlay?: Phaser.GameObjects.Rectangle;
@@ -293,7 +295,7 @@ export class TavernScene extends Phaser.Scene {
     this.ensureHubTexture();
     this.ensureHubCloudTexture();
     this.ensureClosedInkTexture();
-    this.ensureInkInteriorTexture();
+    this.ensureCutawayTexture();
     this.booths = this.desiredFloors().map((floor) => createBooth(floor));
     if (this.selectedDishIds.size === 0) {
       this.selectedDishIds = new Set(DISHES.filter((d) => d.unlockLevel <= this.level).map((d) => d.id));

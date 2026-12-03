@@ -24,8 +24,8 @@ export class WorldMethods {
     }
     this.createCat(142, 826);
     this.interiorSign = this.add
-      .text(0, 212, "灵膳楼", {
-        fontSize: "38px",
+      .text(340, 884, "灵膳楼", {
+        fontSize: "30px",
         color: "#ffe6a8",
         stroke: "#2a1a0a",
         strokeThickness: 4,

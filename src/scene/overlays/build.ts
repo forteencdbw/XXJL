@@ -130,7 +130,6 @@ export class BuildOverlayMethods {
     this.coins -= def.cost;
     this.displayedCoins = this.coins;
     this.floorsBuilt = next;
-    this.activeFloor = next;
     this.syncBooths();
     this.applyFloorLook();
     this.save();

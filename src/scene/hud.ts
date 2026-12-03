@@ -81,7 +81,6 @@ export class HudMethods {
       // 用膳中的客人只留碗筷与人物，不再顶着卡片；等待/烹饪才需要信息
       const showLabel =
         business &&
-        booth.floor === this.activeFloor &&
         booth.state !== "empty" &&
         booth.state !== "dining" &&
         !(booth.patronChar?.isSpeaking() ?? false);
@@ -178,7 +177,7 @@ export class HudMethods {
       } else {
         fraction = cookProgress(booth, time);
       }
-      const showBar = this.view === "business" && this.session === "running" && booth.floor === this.activeFloor && fraction > 0;
+      const showBar = this.view === "business" && this.session === "running" && fraction > 0;
       visual.barBg.setVisible(showBar);
       visual.barFill.setVisible(showBar);
       if (showBar) {

@@ -183,6 +183,8 @@ export const GAME = {
     maxDurationMs: 4 * 3_600_000,
     /** 表演客流：每分钟平均来几位食客（纯表演，不参与结算） */
     patronsPerMinute: 0.5,
+    /** 开张后第一位食客几毫秒内到，避免开场空等 */
+    firstArrivalMs: 3000,
   },
 
   /** 营业收益（ADR-0026）：收益 = Σ 份数 × 单价 × 各系数 */

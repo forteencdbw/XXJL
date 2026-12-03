@@ -1,60 +1,14 @@
-// 楼层与雅座：雅座视觉、楼层切换标签、桌位布局、按楼层增减雅座。
+// 楼层与雅座：单屏三层剖面、雅座视觉、桌位布局、按楼层增减雅座（ADR-0027）。
 import Phaser from "phaser";
 import { createBooth } from "../booth";
-import { playSfx } from "../audio";
-import { FLOOR_UNLOCKS, MAX_FLOORS, getFloorBoothCount } from "../logic";
-import { ACTOR_Y, COLOR_PLAYER, FLOOR_Y, TABLE_MARKS, TABLE_X_MAX, TABLE_X_MIN, XIAN_FONT } from "./constants";
+import { MAX_FLOORS, getFloorBoothCount } from "../logic";
+import { COLOR_PLAYER, floorBaseY, TABLE_MARKS, TABLE_X_MAX, TABLE_X_MIN, XIAN_FONT } from "./constants";
 import type { BoothVisual } from "./types";
 import type { TavernScene } from "./TavernScene";
 
 export class FloorMethods {
   buildFloorTabs(this: TavernScene) {
-    const names = ["散座", "雅座+15%", "包间+25%"];
-    for (let floor = 0; floor < MAX_FLOORS; floor++) {
-      const x = 124 + floor * 160;
-      const bg = this.add
-        .rectangle(x, 132, 152, 38, 0x14100c, 0.96)
-        .setOrigin(0, 0)
-        .setStrokeStyle(2, 0x4a3a2a, 0.8)
-        .setScrollFactor(0)
-        .setDepth(31)
-        .setVisible(false)
-        .setInteractive({ useHandCursor: true })
-        .on("pointerup", () => {
-          playSfx("click");
-          if (floor > this.floorsBuilt) {
-            const def = FLOOR_UNLOCKS[floor - 1];
-            this.showHint(
-              def
-                ? `先到 Lv${def.level} 并在营造里花 ${def.cost} 灵石起${floor === 1 ? "二楼" : "三楼"}`
-                : "这层还没起",
-            );
-            return;
-          }
-          this.switchFloor(floor);
-        });
-      const label = this.add
-        .text(x + 26, 151, `${floor + 1}F`, {
-          fontSize: "20px",
-          color: "#e0c9a0",
-          fontFamily: XIAN_FONT,
-        })
-        .setOrigin(0.5)
-        .setScrollFactor(0)
-        .setDepth(32)
-        .setVisible(false);
-      const sub = this.add
-        .text(x + 94, 151, names[floor], {
-          fontSize: "14px",
-          color: "#a89472",
-          fontFamily: XIAN_FONT,
-        })
-        .setOrigin(0.5)
-        .setScrollFactor(0)
-        .setDepth(32)
-        .setVisible(false);
-      this.floorTabs.push({ bg, label, sub });
-    }
+    // 三层同屏剖面，不再有楼层标签（ADR-0027）
   }
 
   buildBoothVisuals(this: TavernScene) {
@@ -160,124 +114,84 @@ export class FloorMethods {
   }
 
   /** 每层各自在 500 宽里均分；只有当前楼层的桌子/点击区可见。 */
+  /** 三层各占一条横带：每层在自己的地板线上均分桌子，始终同时可见。 */
   relayoutTables(this: TavernScene) {
+    const open = this.view === "business";
     for (let floor = 0; floor < MAX_FLOORS; floor++) {
       const visuals = this.boothVisuals.filter((v) => v.floor === floor);
       const total = Math.max(visuals.length, 1);
       const width = Math.min(84, 500 / total);
-      const active = this.view === "business" && floor === this.activeFloor;
+      const base = floorBaseY(floor);
+      const active = open && floor <= this.floorsBuilt;
       visuals.forEach((v, i) => {
         const x =
           total === 1
             ? (TABLE_X_MIN + TABLE_X_MAX) / 2
             : TABLE_X_MIN + (i * (TABLE_X_MAX - TABLE_X_MIN)) / (total - 1);
-        v.bg.setPosition(x, FLOOR_Y - 30).setSize(width, 16).setVisible(active);
+        v.bg.setPosition(x, base - 30).setSize(width, 16).setVisible(active);
         v.bg.setStrokeStyle(2, this.level >= 2 || floor > 0 ? 0xd9b45a : 0x8a6a4a);
         v.runner
-          .setPosition(x, FLOOR_Y - 34)
+          .setPosition(x, base - 34)
           .setSize(Math.max(30, width - 14), 5)
           .setVisible(active && (this.level >= 2 || floor > 0));
         const cx = x + Math.min(28, width * 0.32);
-        v.candleGlow.setPosition(cx, FLOOR_Y - 44).setVisible(active);
-        v.candleBody.setPosition(cx, FLOOR_Y - 36).setVisible(active);
-        v.candleFlame.setPosition(cx, FLOOR_Y - 44).setVisible(active);
+        v.candleGlow.setPosition(cx, base - 44).setVisible(active);
+        v.candleBody.setPosition(cx, base - 36).setVisible(active);
+        v.candleFlame.setPosition(cx, base - 44).setVisible(active);
         const stagger = total >= 4 ? (i % 2) * 46 : 0;
         v.number
           .setText(TABLE_MARKS[i] ?? `${i + 1}`)
-          .setPosition(x, FLOOR_Y - 150 - stagger)
+          .setPosition(x, base - 150 - stagger)
           .setVisible(active);
-        v.legs[0].setPosition(x - width / 2 + 10, FLOOR_Y - 14).setVisible(active);
-        v.legs[1].setPosition(x + width / 2 - 10, FLOOR_Y - 14).setVisible(active);
-        v.label.setPosition(x, FLOOR_Y - 116 - stagger).setVisible(active);
+        v.legs[0].setPosition(x - width / 2 + 10, base - 14).setVisible(active);
+        v.legs[1].setPosition(x + width / 2 - 10, base - 14).setVisible(active);
+        v.label.setPosition(x, base - 116 - stagger).setVisible(active);
         const zoneWidth = Math.max(36, Math.min(90, 500 / total));
-        v.zone.setPosition(x, FLOOR_Y - 170).setSize(zoneWidth, 160);
+        v.zone.setPosition(x, base - 170).setSize(zoneWidth, 160);
         if (v.zone.input) {
           v.zone.input.hitArea.setSize(zoneWidth, 160);
           v.zone.input.enabled = active;
         }
         const barW = Math.max(36, width - 8);
-        v.barBg.setPosition(x - barW / 2, FLOOR_Y - 70).setSize(barW, 8).setVisible(active);
-        v.barFill.setPosition(x - barW / 2, FLOOR_Y - 70).setVisible(active);
+        v.barBg.setPosition(x - barW / 2, base - 70).setSize(barW, 8).setVisible(active);
+        v.barFill.setPosition(x - barW / 2, base - 70).setVisible(active);
       });
     }
   }
 
   applyFloorLook(this: TavernScene) {
-    const tints = [0xffffff, 0xffe4d6, 0xd8f4ec];
-    this.interiorPixelImage.setTint(tints[this.activeFloor] ?? 0xffffff);
+    // 剖面内景自带三层，不再按楼层替换整体色调
   }
 
-  setFloorTabsVisible(this: TavernScene, visible: boolean) {
-    for (const tab of this.floorTabs) {
-      tab.bg.setVisible(visible);
-      tab.label.setVisible(visible);
-      tab.sub.setVisible(visible);
-      if (tab.bg.input) tab.bg.input.enabled = visible;
-    }
+  setFloorTabsVisible(this: TavernScene, _visible: boolean) {
+    // 无楼层标签
   }
 
   refreshFloorTabs(this: TavernScene) {
-    const open = this.view === "business";
-    this.setFloorTabsVisible(open);
-    if (!open) return;
-    const names = ["散座", "雅座+15%", "包间+25%"];
-    this.floorTabs.forEach((tab, floor) => {
-      const built = floor <= this.floorsBuilt;
-      const active = floor === this.activeFloor;
-      const total = this.booths.filter((b) => b.floor === floor).length;
-      const free = this.booths.filter((b) => b.floor === floor && b.state === "empty").length;
-      tab.bg.setFillStyle(active ? 0x8a2a22 : built ? 0x14100c : 0x0b0906, 0.96);
-      tab.bg.setStrokeStyle(2, active ? 0xd9b45a : built ? 0x4a3a2a : 0x2a2018, 0.9);
-      tab.label.setText(`${floor + 1}F`).setColor(active ? "#ffe6a8" : built ? "#e0c9a0" : "#5a4a3a");
-      tab.sub
-        .setText(built ? `${names[floor]} · ${free}/${total}` : "未起")
-        .setColor(active ? "#f5e6c8" : built ? "#a89472" : "#5a4a3a");
-      tab.bg.setAlpha(built ? 1 : 0.72);
-      tab.label.setAlpha(built ? 1 : 0.6);
-      tab.sub.setAlpha(built ? 1 : 0.6);
-      if (tab.bg.input) tab.bg.input.enabled = true;
-    });
+    // 无楼层标签
   }
 
   refreshBoothVisibility(this: TavernScene) {
     const open = this.view === "business";
     const cultivationView = this.view === "cultivation";
-    this.booths.forEach((booth, i) => {
-      // 正被领座的客人跟着跑堂走：还在门口时算一楼，上楼后才算目标楼层
-      const escort = [...this.staffRt.values()].find((rt) => rt.task?.kind === "seat" && rt.task.boothIndex === i);
-      const visible = open && (escort ? escort.floor : booth.floor) === this.activeFloor;
-      booth.patronChar?.setVisible(visible);
-      booth.diningProp?.setVisible(visible);
+    // 三层同时可见；客人跟着所属楼层显示
+    this.booths.forEach((booth) => {
+      booth.patronChar?.setVisible(open);
+      booth.diningProp?.setVisible(open);
     });
-    const queueVisible = open && this.activeFloor === 0;
+    const queueVisible = open;
     this.queue.forEach((patron) => patron.char.setVisible(queueVisible));
-    // 营业视图只显示当班的人（在哪层就只在哪层露面）；修炼视图只显示在法坛打坐的人；空闲和外出都不露面
+    // 营业视图只显示当班的人；修炼视图只显示在法坛打坐的人
     this.staffRt.forEach((rt, id) => {
       const place = this.employeeById(id)?.assignment;
       const visible =
-        !this.isAway(id) &&
-        (cultivationView ? place === "cultivating" : open && place === "business" && rt.floor === this.activeFloor);
+        !this.isAway(id) && (cultivationView ? place === "cultivating" : open && place === "business");
       rt.char.setVisible(visible);
     });
   }
 
-  switchFloor(this: TavernScene, floor: number) {
-    if (floor === this.activeFloor || floor < 0 || floor > this.floorsBuilt) return;
-    const apply = () => {
-      this.activeFloor = floor;
-      this.applyFloorLook();
-      this.relayoutTables();
-      this.refreshBoothVisibility();
-      this.refreshFloorTabs();
-    };
-    if (this.view === "business" && !this.settling) {
-      this.cameras.main.fadeOut(140, 0, 0, 0, () => {
-        apply();
-        this.cameras.main.fadeIn(160, 0, 0, 0);
-      });
-    } else {
-      apply();
-    }
+  switchFloor(this: TavernScene, _floor: number) {
+    // 三层同屏，不再切层
   }
 
   /** 当前楼层优先；返回该桌在本层的横向坐标。 */
@@ -291,7 +205,7 @@ export class FloorMethods {
       total === 1
         ? (TABLE_X_MIN + TABLE_X_MAX) / 2
         : TABLE_X_MIN + (local * (TABLE_X_MAX - TABLE_X_MIN)) / (total - 1);
-    return { x, y: ACTOR_Y };
+    return { x, y: floorBaseY(floor) - 34 };
   }
 
   // ===== 状态机 =====

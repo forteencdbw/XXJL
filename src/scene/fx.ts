@@ -2,7 +2,7 @@
 import Phaser from "phaser";
 import { isFestivalDay } from "../logic";
 import { Character } from "./Character";
-import { ACTOR_Y, FLOOR_Y, SCREEN_W, XIAN_FONT } from "./constants";
+import { SCREEN_W, XIAN_FONT } from "./constants";
 import type { TavernScene } from "./TavernScene";
 
 export class FxMethods {
@@ -20,7 +20,7 @@ export class FxMethods {
     const table = this.tablePosition(index);
     const skin = 0xffe0bd;
     const body = booth.patronKind?.bodyColor ?? 0x7a8a6a;
-    const layer = this.add.container(table.x, FLOOR_Y - 24).setDepth(21);
+    const layer = this.add.container(table.x, table.y + 10).setDepth(21);
     const arms = this.add.graphics();
     arms.lineStyle(5, body, 1);
     arms.beginPath();
@@ -136,6 +136,7 @@ export class FxMethods {
     for (const char of this.celebrationChars()) {
       this.tweens.killTweensOf(char);
       const baseY = char.y;
+      this.celebrationBaseY.set(char, baseY);
       this.tweens.add({
         targets: char,
         y: baseY - 16,
@@ -166,7 +167,7 @@ export class FxMethods {
     this.sparkles = [];
     this.celebrationChars().forEach((char) => {
       this.tweens.killTweensOf(char);
-      char.setY(ACTOR_Y);
+      char.setY(this.celebrationBaseY.get(char) ?? char.y);
       char.setScale(char.scaleX, 1);
     });
   }
@@ -212,7 +213,7 @@ export class FxMethods {
       if (b.active) b.say(["好酒！", "同饮。", "道友先请。", "这杯敬掌柜。"][Math.floor(Math.random() * 4)]);
     });
     const x = (a.x + b.x) / 2;
-    const y = ACTOR_Y - 58;
+    const y = (a.y + b.y) / 2 - 58;
     const label = this.add
       .text(x, y - 16, "碰杯", {
         fontSize: "15px",
