@@ -271,6 +271,102 @@ export function getClockMinutes(elapsedMs: number): number {
   return Math.min(C.session.closeHour * 60, C.session.openHour * 60 + quarters * MINUTES_PER_QUARTER);
 }
 
+// ===== 营业：时长与收益（ADR-0026）=====
+/** 开张时每道菜的份数。份数只影响收益与时长，不影响表演。 */
+export interface MenuPortion {
+  dishId: string;
+  portions: number;
+}
+
+/** 开张前的全部输入：菜单份数、酒楼与灶台等级、当班掌勺、楼层、当日加成与声望。 */
+export interface SessionInput {
+  menu: MenuPortion[];
+  level: number;
+  stoveLevel: number;
+  /** 当班厨子里最高的烹饪有效星数；没有厨子时按 1 星 */
+  cookStars: number;
+  /** 当班厨子人数（至少 1） */
+  cooks: number;
+  floorsBuilt: number;
+  day: number;
+  specialDishId: string | null;
+  /** 今天会来的常客点名的菜 */
+  regularWishDishIds: string[];
+  reputation: number;
+}
+
+export function getDishById(id: string): Dish | undefined {
+  return DISHES.find((d) => d.id === id);
+}
+
+function clampNumber(v: number, lo: number, hi: number): number {
+  return Math.min(hi, Math.max(lo, v));
+}
+
+/**
+ * 一局营业多长（毫秒）：菜单种类决定主要区间，掌勺神识与灶台缩短，
+ * 酒楼等级拉长，份数只做轻微加成（ADR-0026）。
+ */
+export function estimateSessionDurationMs(input: SessionInput): number {
+  const s = C.session;
+  const dishWork = input.menu.reduce((sum, m) => sum + (getDishById(m.dishId)?.cookMs ?? 0), 0);
+  const portions = input.menu.reduce((sum, m) => sum + Math.max(0, m.portions), 0);
+  const speed = getStarSpeedFactor(input.cookStars) * getStoveSpeedFactor(input.stoveLevel);
+  const levelMul = 1 + Math.max(0, input.level - 1) * s.durationPerLevel;
+  const cooks = Math.max(1, input.cooks);
+  const raw =
+    ((s.baseDurationMs + dishWork * s.dishWorkMultiplier) * levelMul * speed) / cooks +
+    portions * s.perPortionMs;
+  return Math.round(clampNumber(raw, s.minDurationMs, s.maxDurationMs));
+}
+
+/** 单道菜的预估值。 */
+export interface RevenueItem {
+  dishId: string;
+  portions: number;
+  coins: number;
+}
+
+/** 一局营业的预估收益。结算按开张时锁定的这份值入账。 */
+export interface RevenueEstimate {
+  total: number;
+  items: RevenueItem[];
+}
+
+/**
+ * 收益 = Σ 份数 × 单价 × 质量 × 等级 × 楼层 × 灯会 × 稀客 × 招牌 × 常客。
+ * 在开张时算一次并锁定，营业中不再变化（ADR-0026）。
+ */
+export function estimateSessionRevenue(input: SessionInput): RevenueEstimate {
+  const quality = getCookQuality(input.cookStars);
+  const levelMul =
+    getPostCapPriceBonus(input.level) * (1 + Math.max(0, input.level - 1) * C.revenue.perLevel);
+  const floorMul = getFloorPriceMultiplier(Math.max(0, input.floorsBuilt));
+  const festiveMul = isFestivalDay(input.day) ? C.festival.revenueMultiplier : 1;
+  const rareMul = 1 + Math.max(0, getRepLevel(input.reputation) - 1) * C.revenue.perRepLevel;
+  const regular = new Set(input.regularWishDishIds);
+  const items = input.menu.map((m) => {
+    const dish = getDishById(m.dishId);
+    const portions = Math.max(0, Math.floor(m.portions));
+    if (!dish || portions <= 0) return { dishId: m.dishId, portions: 0, coins: 0 };
+    const mods =
+      quality *
+      levelMul *
+      floorMul *
+      festiveMul *
+      rareMul *
+      (dish.id === input.specialDishId ? 1 + DAILY_SPECIAL_BONUS : 1) *
+      (regular.has(dish.id) ? 1 + WISH_PRICE_BONUS : 1);
+    return { dishId: dish.id, portions, coins: Math.round(dish.price * portions * mods) };
+  });
+  return { total: items.reduce((sum, i) => sum + i.coins, 0), items };
+}
+
+/** 本局收益折算的声望（ADR-0026）；上限由 gainReputation 负责。 */
+export function reputationFromRevenue(revenue: number): number {
+  return Math.max(0, Math.round(Math.max(0, revenue) / C.revenue.coinsPerRep));
+}
+
 // ===== 现实时钟：只决定天色与状态栏，不影响玩法 =====
 // shortcut: 信任本机时钟，改系统时间就能改天色与昼夜；接入服务端后再换权威时间
 /** 本机时间 → 当天分钟数（含秒的小数）。 */

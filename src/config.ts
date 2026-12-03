@@ -179,6 +179,30 @@ export const GAME = {
     firstDayFewerPatrons: 1,
     /** 用膳时长（毫秒），吃完离店结算 */
     diningMs: 4500,
+
+    // ===== 收益预定模型（ADR-0026）；上面那组固定时刻在步骤 2 删除 =====
+    /** 每局基础营业时长（毫秒），菜单再往上加 */
+    baseDurationMs: 10 * 60_000,
+    /** 菜单每道菜的烹饪耗时先乘这个倍数，再加进基础时长 */
+    dishWorkMultiplier: 30,
+    /** 酒楼每升一级，营业时长 ×(1 + 这个比例) */
+    durationPerLevel: 0.12,
+    /** 每份菜品给营业时长加多少毫秒（份数只做轻微加成） */
+    perPortionMs: 20_000,
+    /** 营业时长下限（毫秒） */
+    minDurationMs: 5 * 60_000,
+    /** 营业时长上限（毫秒） */
+    maxDurationMs: 4 * 3_600_000,
+  },
+
+  /** 营业收益（ADR-0026）：收益 = Σ 份数 × 单价 × 各系数 */
+  revenue: {
+    /** 酒楼每升一级，单份收益 +（比例） */
+    perLevel: 0.05,
+    /** 声望每高一级，稀客带来的整体收益 +（比例） */
+    perRepLevel: 0.04,
+    /** 每多少灵石收益换 1 点声望 */
+    coinsPerRep: 10,
   },
 
   /** 烹饪耗时（菜品基础耗时再乘掌勺人的神识倍率） */
@@ -448,10 +472,12 @@ export const GAME = {
   festival: {
     /** 每几天一次 */
     interval: 7,
-    /** 当天多来几位客人 */
+    /** 当天多来几位客人（旧版客流用，步骤 2 删除） */
     extraPatrons: 3,
-    /** 目标赏金倍率 */
+    /** 目标赏金倍率（旧版每日目标用，步骤 2 删除） */
     goalCoinMultiplier: 1.5,
+    /** 灯会当天本局收益倍率（ADR-0026） */
+    revenueMultiplier: 1.5,
   },
 
   /** 天气（每天按本机日期轮换一种，纯装饰）。visual 天气粒子：0 晴 1 灵雾 2 落英 3 夜雨。 */
@@ -656,6 +682,13 @@ export function validateConfig(cfg: GameConfig): string[] {
   if (!(se.openHour < cfg.events.lastHour && cfg.events.lastHour <= se.closeHour))
     errors.push("events.lastHour 要在 session.openHour 与 closeHour 之间");
   if (se.msPerQuarter < 100) errors.push("session.msPerQuarter 至少 100 毫秒");
+  if (!(se.minDurationMs > 0 && se.minDurationMs < se.maxDurationMs))
+    errors.push("session 要满足 0 < minDurationMs < maxDurationMs");
+  if (se.baseDurationMs <= 0 || se.dishWorkMultiplier <= 0 || se.durationPerLevel < 0)
+    errors.push("session 的时长系数要大于 0");
+  if (se.perPortionMs <= 0) errors.push("session.perPortionMs 要大于 0");
+  if (cfg.revenue.coinsPerRep < 1) errors.push("revenue.coinsPerRep 至少为 1");
+  if (cfg.festival.revenueMultiplier <= 0) errors.push("festival.revenueMultiplier 要大于 0");
   if (!(cfg.clock.dayStartHour >= 0 && cfg.clock.dayStartHour < cfg.clock.dayEndHour && cfg.clock.dayEndHour <= 24))
     errors.push("clock 要满足 0 ≤ dayStartHour < dayEndHour ≤ 24");
   for (const [path, v] of [
