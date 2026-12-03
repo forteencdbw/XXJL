@@ -245,7 +245,6 @@ export class FocusMethods {
       this.sessionSpeedupButton.box,
       this.cultivationPageButton,
       this.cultivationHomeButton,
-      ...this.floorTabs.flatMap((tab) => [tab.bg, tab.label, tab.sub]),
     ];
     ui.forEach((obj) => obj.setVisible(!hidden));
   }

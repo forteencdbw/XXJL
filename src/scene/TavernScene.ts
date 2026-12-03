@@ -69,8 +69,6 @@ export class TavernScene extends Phaser.Scene {
   floorsBuilt = 0;
   activeFloor = 0;
   interiorPixelImage!: Phaser.GameObjects.Image;
-  floorTabs: { bg: Phaser.GameObjects.Rectangle; label: Phaser.GameObjects.Text; sub: Phaser.GameObjects.Text }[] =
-    [];
   /** 未建成楼层的压暗块与「未起」说明（ADR-0027）。 */
   floorLocks: { bg: Phaser.GameObjects.Rectangle; label: Phaser.GameObjects.Text }[] = [];
   stoveLevel = 0;
@@ -206,6 +204,10 @@ export class TavernScene extends Phaser.Scene {
   /** HUD 上显示的灵石数，收益到账时从这里滚动到真实值。 */
   displayedCoins = STARTING_COINS;
   lastWages: { name: string; stars: number; wage: number }[] = [];
+  /** 本局随机事件结算后的明细，结算单逐条列出。 */
+  lastScriptLines: string[] = [];
+  /** 本局随机事件对灵石的净增减，结算单的大数字要算进去。 */
+  lastScriptCoins = 0;
   lastLoanDues: { name: string; due: number }[] = [];
   lastRent = 0;
   activeLoans: { name: string; remaining: number; periodsLeft: number }[] = [];

@@ -5,6 +5,8 @@ import { clearBooth, departBooth } from "../booth";
 import { GAME } from "../config";
 import {
   DISHES,
+  INGREDIENT_BY_ID,
+  adjustIngredient,
   estimateSessionDurationMs,
   estimateSessionRevenue,
   formatDuration,
@@ -377,6 +379,8 @@ export class SessionMethods {
       );
       this.patronsSpawned = 0;
       this.repGainedToday = 0;
+      this.lastScriptLines = [];
+      this.lastScriptCoins = 0;
       this.arrivalTimes = spreadSchedule(this.patronsTotal, durationMs);
       if (this.arrivalTimes.length) {
         this.arrivalTimes[0] = Math.min(this.arrivalTimes[0], GAME.session.firstArrivalMs);
@@ -481,6 +485,7 @@ export class SessionMethods {
     this.displayedCoins = this.coins;
     playSfx("close");
     this.log("打烊，今日营业结束");
+    this.lastScriptLines = this.settleSessionScript();
     this.lastWages = this.settleWages();
     this.lastLoanDues = this.settleLoans();
     this.lastRent = getDailyRent(this.level) + getFloorRent(this.floorsBuilt);
@@ -503,6 +508,31 @@ export class SessionMethods {
     this.buildSettlementOverlay();
     this.menuAtOpen = [];
     this.save();
+  }
+
+  /** 把本局预生成的事件统一入账，返回结算单明细；只在这里改灵石与食材。 */
+  settleSessionScript(this: TavernScene): string[] {
+    const lines: string[] = [];
+    let coins = 0;
+    let stock = { ...this.inventory };
+    for (const s of this.eventScript) {
+      const { event, ingredientId } = s;
+      if (event.coins !== 0) coins += event.coins;
+      if (event.ingredients !== 0 && ingredientId) {
+        stock = adjustIngredient(stock, ingredientId, event.ingredients);
+      }
+      const parts: string[] = [];
+      if (event.coins !== 0) parts.push(`灵石 ${event.coins > 0 ? "+" : ""}${event.coins}`);
+      if (event.ingredients !== 0 && ingredientId) {
+        parts.push(`${INGREDIENT_BY_ID[ingredientId].name} ${event.ingredients > 0 ? "+" : ""}${event.ingredients}`);
+      }
+      lines.push(`【事件】${event.text}${parts.length ? `（${parts.join("，")}）` : ""}`);
+    }
+    this.coins += coins;
+    this.lastScriptCoins = coins;
+    this.inventory = stock;
+    this.displayedCoins = this.coins;
+    return lines;
   }
 
   /** 每回合按剩余本息均摊一期。 */

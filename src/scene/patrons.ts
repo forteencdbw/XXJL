@@ -2,7 +2,7 @@
 import Phaser from "phaser";
 import { playSfx } from "../audio";
 import { GAME } from "../config";
-import { DISHES, INGREDIENT_BY_ID, PATRON_KINDS, applyEvent, getRepLevel, getTotalBoothCount, isRarePatron, pickPatronKind, pickPatronName, pickPatronWish } from "../logic";
+import { DISHES, PATRON_KINDS, getRepLevel, getTotalBoothCount, isRarePatron, pickPatronKind, pickPatronName, pickPatronWish } from "../logic";
 import type { PatronKind } from "../logic";
 import { Character } from "./Character";
 import type { CharacterLook } from "./Character";
@@ -310,22 +310,13 @@ export class PatronMethods {
     if (rare) this.showEventToast(`${name}（${kind.name}）亲临门外`, true);
   }
 
-  /** 随机事件：开张时已掷定结果，这里只播出并记进见闻录（ADR-0026）。 */
+  /** 随机事件：开张时已掷定，营业中只演出与记见闻录，打烊时统一入账（ADR-0026）。 */
   triggerRandomEvent(this: TavernScene) {
     const scripted = this.eventScript[this.eventsThisSession];
     this.eventsThisSession += 1;
     if (!scripted) return;
-    const { event, ingredientId } = scripted;
-    const next = applyEvent(event, { coins: this.coins, stock: this.inventory }, ingredientId);
-    this.coins = next.coins;
-    this.displayedCoins = this.coins;
-    this.inventory = next.stock;
-    const parts: string[] = [];
-    if (event.coins !== 0) parts.push(`灵石 ${event.coins > 0 ? "+" : ""}${event.coins}`);
-    if (event.ingredients !== 0 && ingredientId) {
-      parts.push(`${INGREDIENT_BY_ID[ingredientId].name} ${event.ingredients > 0 ? "+" : ""}${event.ingredients}`);
-    }
-    this.log(`【事件】${event.text}${parts.length ? `（${parts.join("，")}）` : ""}`);
+    const { event } = scripted;
+    this.log(`【事件】${event.text}`);
     this.showEventToast(event.text, event.kind !== "bad");
     if (event.kind === "bad") this.cameras.main.shake(220, 0.006);
     playSfx("event");
