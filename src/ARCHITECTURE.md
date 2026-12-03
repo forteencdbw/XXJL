@@ -12,11 +12,13 @@ Phaser 3 + TypeScript 竖屏经营游戏。领域词汇见根目录 `GLOSSARY.md
 | `save.ts` | **存档编解码**（纯逻辑）：`newSave`（新档，所有开局数值）、`parseSave`（读档与导入共用的清洗，版本不符返回 null）、`SAVE_VERSION`。`save.test.ts` 覆盖。 |
 | `cultivation.ts` | **修炼**（纯逻辑）：修为按墙钟结算、小层自动升层、瓶颈转根基、突破成功率拆解与成数、闭关掷定与出关、经脉受损与感悟、丹药表、读档清洗。`cultivation.test.ts` 覆盖。 |
 | `tasks.ts` | **主线任务**（纯逻辑）：任务链、动作/状态目标、领取推进、读档清洗。`tasks.test.ts` 覆盖。 |
-| `main.ts` | 入口：校验配置后启动 Phaser。 |
+| `main.ts` | 入口：校验配置后启动 Phaser（`Scale.FIT` + `autoRound`；视口锚边与安全区在 `index.html`）。 |
 | `scene/` | 唯一的 Phaser 场景 `TavernScene`，按功能拆成多个文件（见下）。 |
 | `ads.ts` | **广告桩**：唯一的广告入口 `showRewardedAd(): Promise<boolean>`；本期模拟等待后返回成功，接真实 SDK 只改这里。 |
 | `audio.ts` / `pixel.ts` / `savecode.ts` / `debug.ts` | 音效、像素角色贴图、存档导出码、开发调试面板（按 P）。 |
 | `clocksettings.ts` | **状态栏时钟显示偏好**（古制/数字/仅古制），存本机、不进存档（ADR-0028）。 |
+
+`index.html` 的 `#app` 必须保持 BFC（`position:fixed` 或 `overflow:hidden`），页面背景挂在 `html` 上：Phaser 的 `CENTER_BOTH` 会给 canvas 设 `margin-top`，与普通流的 `#app` 发生外边距折叠会让高瘦屏多出 38–80px 可回弹区域；`#app` 改 fixed 后 body 高度为 0，body 的背景不再铺视口。
 
 ## scene/ 的组织方式
 
@@ -37,6 +39,7 @@ Phaser 3 + TypeScript 竖屏经营游戏。领域词汇见根目录 `GLOSSARY.md
 |---|---|
 | 场景状态字段、`create` 启动顺序、`update` 每帧分派 | `scene/TavernScene.ts` |
 | 布局坐标、屏幕尺寸、玩法常量别名 | `scene/constants.ts` |
+| 画布缩放、多端/安全区适配 | `index.html`（`#app` 四边锚定 + `env(safe-area-inset-*)`）+ `main.ts`（`Scale.FIT` / `autoRound`）+ `scene/ui.ts`（底栏等贴边控件的安全框） |
 | 雅座/排队食客/存档结构等类型 | `scene/types.ts` |
 | 小人外观、动画、气泡、走路 | `scene/Character.ts` |
 | 营业：开张锁剧本（时长/收益/食材/事件表）、墙钟倒计时、离线续上、打烊入账、延后结算（工资/还贷/租金/欠债天数）、主界面/营业/修炼视图切换、现实天色 | `scene/session.ts`（ADR-0026） |
