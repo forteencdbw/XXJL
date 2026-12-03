@@ -184,23 +184,26 @@ export class UiMethods {
     this.settingsButton.setText("设置");
 
     // 营业视图底部四格均分：开张/营业中/结算 · 伙计 · 加速 · 返回
-    const slot = (i: number) => 90 + i * 180;
+    // 按屏幕宽算格子，左右各留 12px，避免最外侧按钮贴边
+    const barCell = SCREEN_W / 4;
+    const slot = (i: number) => barCell * (i + 0.5);
+    const barW = barCell - 24;
     this.businessOpenButton = this.addBarButton(
       slot(0),
       1186,
-      168,
+      barW,
       72,
       "开张",
       () => this.onBusinessAction(),
     );
-    this.businessStaffButton = this.addBarButton(slot(1), 1186, 168, 72, "伙计", () => {
+    this.businessStaffButton = this.addBarButton(slot(1), 1186, barW, 72, "伙计", () => {
       this.staffNotice = "";
       this.buildStaffOverlay();
     });
-    this.sessionSpeedupButton = this.addBarButton(slot(2), 1186, 168, 72, "加速", () =>
+    this.sessionSpeedupButton = this.addBarButton(slot(2), 1186, barW, 72, "加速", () =>
       this.requestSessionSpeedup(),
     );
-    this.businessHomeButton = this.addBarButton(slot(3), 1186, 168, 72, "返回", () => this.enterHome());
+    this.businessHomeButton = this.addBarButton(slot(3), 1186, barW, 72, "返回", () => this.enterHome());
     this.sessionSpeedupButton.rect.setFillStyle(0x3a2e4a);
     this.cultivationPageButton = this.addUiButton(170, 1186, () => this.buildCultivationOverlay(), { x: 30, y: 28 }, 6, "22px");
     this.cultivationPageButton.setBackgroundColor("#3a2e4a");
@@ -294,9 +297,10 @@ export class UiMethods {
       .setOrigin(0.5);
     const box = this.add.container(x, y, [rect, text]).setDepth(31).setScrollFactor(0);
     // 容器自己吃点击：孩子的位置会随容器变换，直接用显式命中区最稳
+    // 用 pointerup 不用 pointerdown：按下就开面板时，同一指针松开会被新面板底部的关闭条吃掉
     box
       .setInteractive(new Phaser.Geom.Rectangle(-w / 2, -h / 2, w, h), Phaser.Geom.Rectangle.Contains)
-      .on("pointerdown", () => {
+      .on("pointerup", () => {
         playSfx("click");
         onClick();
       });
