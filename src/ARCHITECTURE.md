@@ -16,6 +16,7 @@ Phaser 3 + TypeScript 竖屏经营游戏。领域词汇见根目录 `GLOSSARY.md
 | `scene/` | 唯一的 Phaser 场景 `TavernScene`，按功能拆成多个文件（见下）。 |
 | `ads.ts` | **广告桩**：唯一的广告入口 `showRewardedAd(): Promise<boolean>`；本期模拟等待后返回成功，接真实 SDK 只改这里。 |
 | `audio.ts` / `pixel.ts` / `savecode.ts` / `debug.ts` | 音效、像素角色贴图、存档导出码、开发调试面板（按 P）。 |
+| `clocksettings.ts` | **状态栏时钟显示偏好**（古制/数字/仅古制），存本机、不进存档（ADR-0028）。 |
 
 ## scene/ 的组织方式
 
@@ -27,7 +28,7 @@ Phaser 3 + TypeScript 竖屏经营游戏。领域词汇见根目录 `GLOSSARY.md
 - **加新方法**：放进对应功能文件的 `XxxMethods` 类里，首参 `this: TavernScene`。
 - **加新功能文件**：导出 `XxxMethods`，再在 `TavernScene.ts` 的 import、`interface TavernScene extends …` 和 mixin 列表里各加一处。
 - **加新状态字段**：只在 `TavernScene.ts` 的类里声明（不要写 `private`，其他文件要访问）。
-- **玩法计时一律用 `this.time.now`（场景时钟）或 `this.time` 计时器、`this.tweens` 补间**：打开任何页面都不再暂停营业（`worldPaused` 已移除）。两处例外：**现实时钟**（天色、状态栏时辰）只允许 `SessionMethods.realNow()` 读 `new Date()`，且只用于表现；**修为与闭关**（`scene/cultivation.ts`、`src/cultivation.ts`）和**采集冷却**（`scene/overlays/gathering.ts`，以及 `logic.ts` 的 `isGatherReady`、主界面与伙计页的采集倒计时）直接读 `Date.now()`，因为要求关页面也继续走，见 ADR-0017。
+- **玩法计时一律用 `this.time.now`（场景时钟）或 `this.time` 计时器、`this.tweens` 补间**：打开任何页面都不再暂停营业（`worldPaused` 已移除）。例外：**现实时钟**（天色、状态栏时间）只允许 `SessionMethods.realNow()` 读 `new Date()`，只用于表现；**营业倒计时**（`scene/session.ts`）直接读 `Date.now()`，因为一局几分钟到几小时、关页面也要继续（ADR-0026）；**修为与闭关**（`scene/cultivation.ts`、`src/cultivation.ts`）和**采集冷却**（`scene/overlays/gathering.ts`，以及 `logic.ts` 的 `isGatherReady`、主界面与伙计页的采集倒计时）同样走墙钟，见 ADR-0017。
 - **加新子系统页面**：用 `this.openSubsystemPage(标题)` 开页（黑底、标题、底部关闭条都在里面，**不暂停**营业），往返回的 layer 里加内容即可。菜单、结算这类非子系统弹窗不走它。
 
 ## 想改什么，看哪个文件
@@ -38,7 +39,7 @@ Phaser 3 + TypeScript 竖屏经营游戏。领域词汇见根目录 `GLOSSARY.md
 | 布局坐标、屏幕尺寸、玩法常量别名 | `scene/constants.ts` |
 | 雅座/排队食客/存档结构等类型 | `scene/types.ts` |
 | 小人外观、动画、气泡、走路 | `scene/Character.ts` |
-| 营业倒计时、后台推进、硬停、延后结算（工资/还贷/目标/欠债天数）、主界面/营业/修炼视图切换、现实天色 | `scene/session.ts` |
+| 营业：开张锁剧本（时长/收益/食材/事件表）、墙钟倒计时、离线续上、打烊入账、延后结算（工资/还贷/租金/欠债天数）、主界面/营业/修炼视图切换、现实天色 | `scene/session.ts`（ADR-0026） |
 | 主界面门面图与【营业】【修炼】【采集】小木牌入口（底图在 `scene/textures.ts` 的 `ensureHubTexture`；没人当班时营业牌提示未指派） | `scene/home.ts` |
 | 员工（含掌柜）领座、烹饪、传菜的走路与动画（雅座状态切换调 `src/booth.ts`） | `scene/production.ts` |
 | 员工派活顺序（只派营业的人）、站位、修炼打坐座位、成长、雇佣/辞退/工资 | `scene/staff.ts` |
@@ -64,8 +65,8 @@ Phaser 3 + TypeScript 竖屏经营游戏。领域词汇见根目录 `GLOSSARY.md
 | 伙计名单、个人详情（加点、分工）、招聘页（头像行 + 全身像 + 属性栏） | `scene/overlays/staff.ts` |
 | 修炼在场景侧：每秒结算全员修为、出关、发起闭关、指点、疗伤、仙玉跳时、买丹药 | `scene/cultivation.ts` |
 | 修为页（掌柜横卡 + 伙计两列、个人详情的成数拆解/五行日历/护法/闭关突破） | `scene/overlays/cultivation.ts` |
-| 设置页（音量滑条；玩法、账簿、存档入口） | `scene/overlays/settings.ts`；音量读写在 `audio.ts` |
+| 设置页（音量滑条、状态栏时钟、仅古制开关；玩法、账簿、存档入口） | `scene/overlays/settings.ts`；音量在 `audio.ts`，时钟偏好在 `clocksettings.ts`（ADR-0028） |
 | 灵石商行（借贷、丹药） | `scene/overlays/bank.ts` |
 | 结算弹窗 | `scene/overlays/settlement.ts` |
-| 营业中快照的写入与恢复（刷新＝提前打烊） | `scene/save.ts` 的 `sessionSnapshot` / `restoreInterruptedSession` |
+| 营业快照的写入与恢复（关页后按墙钟续上或直接待结算；离线到点补记收益） | `scene/save.ts` 的 `sessionSnapshot` / `restoreInterruptedSession` |
 | 玩法说明、账簿、存档导入导出 | `scene/overlays/info.ts` |
