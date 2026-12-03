@@ -71,6 +71,8 @@ export class TavernScene extends Phaser.Scene {
   interiorPixelImage!: Phaser.GameObjects.Image;
   floorTabs: { bg: Phaser.GameObjects.Rectangle; label: Phaser.GameObjects.Text; sub: Phaser.GameObjects.Text }[] =
     [];
+  /** 未建成楼层的压暗块与「未起」说明（ADR-0027）。 */
+  floorLocks: { bg: Phaser.GameObjects.Rectangle; label: Phaser.GameObjects.Text }[] = [];
   stoveLevel = 0;
   signLevel = 0;
   booths: Booth[] = [];

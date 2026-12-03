@@ -1,14 +1,36 @@
 // 楼层与雅座：单屏三层剖面、雅座视觉、桌位布局、按楼层增减雅座（ADR-0027）。
 import Phaser from "phaser";
 import { createBooth } from "../booth";
-import { MAX_FLOORS, getFloorBoothCount } from "../logic";
+import { FLOOR_UNLOCKS, MAX_FLOORS, getFloorBoothCount } from "../logic";
 import { COLOR_PLAYER, floorBaseY, TABLE_MARKS, TABLE_X_MAX, TABLE_X_MIN, XIAN_FONT } from "./constants";
 import type { BoothVisual } from "./types";
 import type { TavernScene } from "./TavernScene";
 
 export class FloorMethods {
   buildFloorTabs(this: TavernScene) {
-    // 三层同屏剖面，不再有楼层标签（ADR-0027）
+    // 三层同屏；只给未建成的楼上两层做压暗与「未起」说明
+    for (let floor = 1; floor < MAX_FLOORS; floor++) {
+      const top = floor === MAX_FLOORS - 1 ? 124 : floorBaseY(floor + 1);
+      const bottom = floorBaseY(floor);
+      const bg = this.add
+        .rectangle(-360, top, 790, bottom - top, 0x0b0906, 0.78)
+        .setOrigin(0, 0)
+        .setDepth(6.5)
+        .setVisible(false);
+      const label = this.add
+        .text(35, (top + bottom) / 2, "", {
+          fontSize: "22px",
+          color: "#8a7a62",
+          fontFamily: XIAN_FONT,
+          align: "center",
+          padding: { x: 14, y: 8 },
+          backgroundColor: "rgba(13,10,8,0.9)",
+        })
+        .setOrigin(0.5)
+        .setDepth(6.6)
+        .setVisible(false);
+      this.floorLocks.push({ bg, label });
+    }
   }
 
   buildBoothVisuals(this: TavernScene) {
@@ -167,8 +189,23 @@ export class FloorMethods {
     // 无楼层标签
   }
 
+  /** 未建成楼层的压暗与说明；营业视图里每帧按 floorsBuilt 更新。 */
   refreshFloorTabs(this: TavernScene) {
-    // 无楼层标签
+    const open = this.view === "business";
+    this.floorLocks.forEach((lock, i) => {
+      const floor = i + 1;
+      const locked = open && floor > this.floorsBuilt;
+      lock.bg.setVisible(locked);
+      lock.label.setVisible(locked);
+      if (!locked) return;
+      const def = FLOOR_UNLOCKS[floor - 1];
+      lock.label.setText(
+        def
+          ? `${floor + 1}F · 未起
+到 Lv${def.level} 花 ${def.cost} 灵石起楼`
+          : `${floor + 1}F · 未起`,
+      );
+    });
   }
 
   refreshBoothVisibility(this: TavernScene) {
