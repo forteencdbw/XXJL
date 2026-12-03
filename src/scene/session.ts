@@ -1,57 +1,55 @@
-// 一局的生命周期：固定倒计时、后台模拟、硬停、延后结算；三个视图之间的切换；现实天色。
+// 一局的生命周期：开张时锁定剧本、墙钟倒计时、离线续上、延后结算；三个视图之间的切换；现实天色。
 import Phaser from "phaser";
 import { playSfx } from "../audio";
 import { clearBooth, departBooth } from "../booth";
 import { GAME } from "../config";
 import {
   DISHES,
+  estimateSessionDurationMs,
+  estimateSessionRevenue,
+  formatDuration,
+  formatRealClockLabel,
   gainReputation,
-  getArrivalSchedule,
-  getDailyGoal,
-  getDailyGoalOptions,
   getDailyRent,
   getDaylightProgress,
-  getEventSchedule,
-  getFestivalGoalMultiplier,
+  getDishById,
+  getEffectiveStars,
   getFloorRent,
-  getGoalPayout,
-  getGoalProgress,
   getLoanDue,
   getNightProgress,
-  getRealClockLabel,
   getRealMinutes,
-  getRepLevelInfo,
-  getSessionDurationMs,
-  getStreakBonus,
-  GOAL_STREAK_TARGET,
-  hasRecipe,
+  getRepLevel,
   isDaylight,
-  isFestivalDay,
-  loseReputation,
   NIGHT_COLOR,
+  pickLossIngredient,
+  pickRandomEvent,
+  pickRewardIngredient,
   realSkyColor,
-  REP_GAIN_RARE,
-  REP_GAIN_SERVED,
+  reputationFromRevenue,
+  spreadSchedule,
   updateMeta,
 } from "../logic";
+import type { MenuPortion, SessionInput } from "../logic";
+import type { ScriptedEvent } from "./types";
+import { getAncientOnly, getClockStyle } from "../clocksettings";
 import { CAMERA_CLOSED_X, CAMERA_OPEN_X, FLOOR_Y, MAX_EVENTS_PER_SESSION, SCREEN_H, SCREEN_W } from "./constants";
 import type { TavernScene } from "./TavernScene";
 
 export class SessionMethods {
-  /** 准备阶段（已结算、未开业）才能操作管理；营业中与待结算只读。 */
+  /** 营业中可以自由管理，改动从下一局生效（ADR-0026）；只有待结算时锁定。 */
   canManage(this: TavernScene): boolean {
-    return this.session === "idle" && !this.settling;
+    return this.session !== "ended" && !this.settling;
   }
 
   // ===== 营业（后台倒计时）=====
   tickRunningSession(this: TavernScene, time: number) {
     if (this.session !== "running") return;
-    const elapsed = time - this.sessionStartedAt;
-    if (elapsed >= getSessionDurationMs()) {
-      this.hardStopSession();
+    const elapsed = Date.now() - this.sessionStartedAt;
+    if (Date.now() >= this.sessionEndsAt) {
+      this.finishSession();
       return;
     }
-    // 名单是开市时按声望锁定的；到店时刻铺满整个倒计时
+    // 表演层：食客与事件的出场时刻铺满整局，收益在开张时已锁定
     if (this.patronsSpawned < this.patronsTotal && elapsed >= this.arrivalTimes[this.patronsSpawned]) {
       this.spawnPatron(time);
       this.patronsSpawned += 1;
@@ -64,8 +62,6 @@ export class SessionMethods {
       // 还在路上（走进来、御剑落地）的客人不算排队，耐心从站定那一刻起算
       if (!patron.char.arrived) patron.expiresAt = time + patron.patienceMs;
       if (time >= patron.expiresAt) {
-        this.sessionLost += 1;
-        this.pendingRepLoss += 1;
         if (this.focusChar === patron.char) this.returnFromFocus();
         patron.char.say("等太久了……", "cold");
         this.patronWalk(patron.char, patron.kind, 1620, true, () => patron.char.destroy());
@@ -84,8 +80,6 @@ export class SessionMethods {
       if (booth.state === "cooking" && time >= booth.cookDoneAt) {
         this.finishCook(index, time);
       } else if (booth.state === "dining" && time >= booth.departAt && booth.currentDish) {
-        // 售价依赖当天的招牌、楼层与等级，在桌子清空前算好
-        const price = this.boothPrice(booth, booth.currentDish);
         const r = departBooth(booth, time);
         if (!r) return;
         const { matched, hasWish } = r;
@@ -93,27 +87,18 @@ export class SessionMethods {
         const guest = r.name ?? r.kind?.name ?? "食客";
         if (hasWish && !matched) booth.patronChar?.say("这不是我想吃的……", "cold");
         this.walkPatronOut(booth, r.kind, false);
-        playSfx("coin");
-        this.showCoinPopup(this.tablePosition(index).x, FLOOR_Y - 120, price);
         this.sessionServed += 1;
         this.notifyTask("serve");
-        this.sessionRevenue += price;
-        if (matched) {
-          this.sessionWishes += 1;
-          this.showWishReaction(this.tablePosition(index).x, FLOOR_Y - 140);
-        }
-        this.announceGoalIfReached();
+        if (matched) this.showWishReaction(this.tablePosition(index).x, FLOOR_Y - 140);
         // 吃到想吃的，或本来就没点名、安稳吃完的，都可能记住这家店
         if (r.rememberDishId) this.rememberRegular(r.name, r.kind, r.rememberDishId, r.regular);
         this.log(
           matched
-            ? `${guest}吃到了想吃的${dishName}，满意离店，收入 +${price} 灵石`
+            ? `${guest}吃到了想吃的${dishName}，满意离店`
             : hasWish
-              ? `${guest}没吃到想吃的${dishName}，只付半价，收入 +${price} 灵石`
-              : `${guest}用罢${dishName}离店，收入 +${price} 灵石`,
+              ? `${guest}没吃到想吃的${dishName}，只付半价`
+              : `${guest}用罢${dishName}离店`,
         );
-        const rare = (r.kind?.priceFactor ?? 1) >= GAME.rarePriceFactor;
-        this.gainReputationFor(rare);
         if (this.session === "running") this.save();
       }
     });
@@ -124,17 +109,20 @@ export class SessionMethods {
       const dining = this.booths.filter((b) => b.state === "dining" && b.patronChar);
       if (dining.length >= 2) this.showClink(dining[0].patronChar!, dining[1].patronChar!);
     }
-
-    this.flushRepLoss();
   }
 
-  /** 倒计时归零：立刻清场，未结账的客人不计收入、不扣声望。 */
-  hardStopSession(this: TavernScene) {
+  /** 到点打烊：本局锁定的收益入账、按收益折算声望，清场等结算（ADR-0026）。 */
+  finishSession(this: TavernScene) {
     if (this.session !== "running") return;
     this.speedupConfirm = null;
+    const revenue = this.sessionEstimate?.total ?? 0;
+    this.sessionRevenue = revenue;
+    this.coins += revenue;
+    this.displayedCoins = this.coins;
+    const rep = reputationFromRevenue(revenue);
+    this.reputation = gainReputation(this.reputation, rep);
+    this.repGainedToday = rep;
     this.session = "ended";
-    this.hardStopCleared =
-      this.queue.length + this.booths.filter((booth) => booth.state !== "empty").length;
     if (this.focusing) this.returnFromFocus();
     this.queue.forEach((patron) => patron.char.destroy());
     this.queue = [];
@@ -149,8 +137,11 @@ export class SessionMethods {
       rt.task = null;
       rt.char.setCarrying(false);
     });
-    this.log(`营业倒计时结束，打烊清场${this.hardStopCleared > 0 ? `（${this.hardStopCleared} 位未结账）` : ""}`);
+    this.notifyTask("session_done");
+    this.log(`营业结束，本局收入 ${revenue} 灵石`);
     this.showEventToast("营业结束", true);
+    // 待结算也落盘：关页不能丢掉这一局的收益
+    this.save();
     if (this.view === "business") this.settleFinishedSession();
     else if (this.view === "cultivation") this.seatForNight();
   }
@@ -258,6 +249,21 @@ export class SessionMethods {
   }
 
   // ===== 回合 =====
+  /** 营业视图第一格：未开业开张、营业中不可点、待结算打开结算单。 */
+  onBusinessAction(this: TavernScene) {
+    if (this.session === "running" || this.transitioning || this.settling) return;
+    if (this.session === "ended") {
+      this.settleFinishedSession();
+      return;
+    }
+    if (this.businessCount() === 0) {
+      this.showHint("还没有人当班，先在【指派】里安排");
+      this.buildAssignmentOverlay();
+      return;
+    }
+    this.openMenu();
+  }
+
   openMenu(this: TavernScene) {
     if (this.session !== "idle" || this.transitioning) return;
     this.refreshTodayWeather();
@@ -266,14 +272,22 @@ export class SessionMethods {
   }
 
   startSession(this: TavernScene) {
-    if (this.session !== "idle") return;
-    const menu = this.getMenuDishes();
-    if (menu.length === 0 || !menu.some((dish) => hasRecipe(this.inventory, dish.recipe)) || this.transitioning) return;
+    if (this.session !== "idle" || this.transitioning) return;
+    const menu = this.getMenuPortions();
+    if (menu.length === 0) {
+      this.showHint("至少选一道菜，并且备够食材才能开张");
+      return;
+    }
     if (this.businessCount() === 0) {
       this.showHint("还没有人当班，先去【指派】安排");
       this.buildAssignmentOverlay();
       return;
     }
+    const input = this.currentSessionInput(menu);
+    const durationMs = estimateSessionDurationMs(input);
+    const estimate = estimateSessionRevenue(input);
+    // 开张即按份数扣料；本局收益与时长就此锁定（ADR-0026）
+    this.consumeSessionStock(menu);
     this.destroyOverlay();
     this.stopCelebration();
     this.transitioning = true;
@@ -282,7 +296,6 @@ export class SessionMethods {
       this.session = "running";
       this.view = "business";
       this.settling = false;
-      this.hardStopCleared = 0;
       // 跨过零点后重新取天气：同一天内始终一致
       this.refreshTodayWeather();
       this.cameras.main.centerOn(CAMERA_OPEN_X, SCREEN_H / 2);
@@ -290,7 +303,11 @@ export class SessionMethods {
       this.focusTimer?.remove();
       this.focusing = false;
       this.positionUi(true);
-      this.sessionStartedAt = this.time.now;
+      this.sessionStartedAt = Date.now();
+      this.sessionEndsAt = this.sessionStartedAt + durationMs;
+      this.sessionDurationMs = durationMs;
+      this.sessionEstimate = estimate;
+      this.menuAtOpen = menu;
 
       this.queue.forEach((p) => p.char.destroy());
       this.queue = [];
@@ -328,16 +345,10 @@ export class SessionMethods {
       this.refreshBoothVisibility();
       this.refreshFloorTabs();
       this.sessionRevenue = 0;
-      this.sessionLost = 0;
-      this.sessionWishes = 0;
-      this.stockLost = 0;
-      this.queueLost = 0;
       this.lastGift = null;
-      this.goalAnnounced = false;
       this.regularsToday.clear();
       this.regularDueToday = this.regulars.length > 0;
       this.lastClinkAt = 0;
-      this.sessionGoal = this.currentDayGoal();
       const specialDish = DISHES.find((d) => d.id === this.currentDailySpecial());
       if (specialDish) {
         const base = this.baseDishPrice(specialDish);
@@ -345,71 +356,99 @@ export class SessionMethods {
         this.log(`今日招牌：${specialDish.name}，售价 +${pct}%`);
       }
       this.log(`今日天气：${this.weather.name}——${this.weather.desc}`);
-      // 名单在开市时按声望锁定：营业中升级/掉级次日才生效
-      const baseCount = getRepLevelInfo(this.reputation).patrons;
-      // 灯会多来几位；第 1 天少来一位当教学缓冲
-      const dayCount = baseCount + (isFestivalDay(this.day) ? GAME.festival.extraPatrons : 0);
-      this.patronsTotal = Math.max(1, dayCount - (this.day === 1 ? GAME.session.firstDayFewerPatrons : 0));
+      // 表演客流与事件在开张时排好；收益不依赖它们
+      const minutes = durationMs / 60_000;
+      this.patronsTotal = Math.max(
+        3,
+        Math.round(minutes * GAME.session.patronsPerMinute + getRepLevel(this.reputation)),
+      );
       this.patronsSpawned = 0;
-      this.pendingRepLoss = 0;
       this.repGainedToday = 0;
-      this.repLostToday = 0;
-      this.arrivalTimes = getArrivalSchedule(this.patronsTotal, Math.random);
-      // 随机事件按当天人数缩放：约每 5 位客人 1 次，最多 4 次
+      this.arrivalTimes = spreadSchedule(this.patronsTotal, durationMs);
       const eventCount = Math.min(
         MAX_EVENTS_PER_SESSION,
-        Math.max(1, Math.floor(this.patronsTotal / GAME.events.patronsPerEvent)),
+        Math.max(1, Math.floor(minutes / GAME.events.minutesPerEvent)),
       );
-      this.eventTimes = getEventSchedule(eventCount, Math.random);
+      this.eventTimes = spreadSchedule(eventCount, durationMs);
       this.eventsThisSession = 0;
+      this.eventScript = this.eventTimes.map((atMs) => this.rollEventScript(atMs));
       this.grantDailyGift();
       this.notifyTask("start_session");
-      // 开局先落一次快照：之后中途关页也能按提前打烊收回这天的收入
+      // 开局先落一次快照：关页期间营业照墙钟继续
       this.save();
       playSfx("open");
-      this.log("开张大吉，今日营业开始");
+      this.log(
+        `开张大吉：备 ${estimate.items.reduce((sum, i) => sum + i.portions, 0)} 份，预计营业 ${formatDuration(durationMs)}、收入 ${estimate.total} 灵石`,
+      );
       this.showDayBanner();
-      if (this.day === 1) this.showHint("掌柜会按伙计页的分工自动干活，营业结束后去伙计页调整顺序");
+      if (this.day === 1) this.showHint("营业按现实时间走，关掉页面也在继续；回来时看结算即可");
 
       this.cameras.main.fadeIn(450, 0, 0, 0);
       this.transitioning = false;
     });
   }
 
-  /** 今日目标的当前进度（收入或满足口味的人数）。 */
-  sessionGoalProgress(this: TavernScene): number {
-    if (!this.sessionGoal) return 0;
-    return getGoalProgress(this.sessionGoal, {
-      served: this.sessionServed,
-      revenue: this.sessionRevenue,
-      wishes: this.sessionWishes,
-    });
+  /** 每道已选菜的份数；受库存上限约束，0 份的菜不进本局菜单。 */
+  getMenuPortions(this: TavernScene): MenuPortion[] {
+    return this.getMenuDishes()
+      .map((d) => ({
+        dishId: d.id,
+        portions: Math.max(0, Math.min(this.menuPortions.get(d.id) ?? 0, this.maxPortionsFor(d.id))),
+      }))
+      .filter((m) => m.portions > 0);
   }
 
-  /** 结账后看目标是否刚好达成，达成那一刻提示一次。 */
-  announceGoalIfReached(this: TavernScene) {
-    if (this.goalAnnounced || !this.sessionGoal || this.sessionGoalProgress() < this.sessionGoal.target) return;
-    this.goalAnnounced = true;
-    playSfx("upgrade");
-    this.showEventToast("今日目标达成", true);
+  /** 这道菜最多能做几份：配方里最紧缺的那种食材决定上限。 */
+  maxPortionsFor(this: TavernScene, dishId: string): number {
+    const dish = getDishById(dishId);
+    if (!dish || dish.recipe.length === 0) return 0;
+    return Math.min(...dish.recipe.map((id) => this.inventory[id] ?? 0));
   }
 
-  /** 服务完一位客人加声望；稀客登门，名声传得更远。 */
-  gainReputationFor(this: TavernScene, rare: boolean) {
-    const gain = rare ? REP_GAIN_RARE : REP_GAIN_SERVED;
-    this.reputation = gainReputation(this.reputation, gain);
-    this.repGainedToday += gain;
+  /** 开张输入：菜单份数 + 酒楼/灶台/当班掌勺/楼层/当日加成与声望。 */
+  currentSessionInput(this: TavernScene, menu: MenuPortion[]): SessionInput {
+    const cooks = this.workforce().filter(
+      (e) => e.assignment === "business" && !this.isAway(e.id) && e.jobs.some((j) => j.job === "cook" && j.on),
+    );
+    const cookStars = cooks.reduce((best, e) => Math.max(best, getEffectiveStars(e, "cook")), 0) || 1;
+    return {
+      menu,
+      level: this.level,
+      stoveLevel: this.stoveLevel,
+      cookStars,
+      cooks: Math.max(1, cooks.length),
+      floorsBuilt: this.floorsBuilt,
+      day: this.day,
+      specialDishId: this.currentDailySpecial(),
+      regularWishDishIds: this.regulars.map((r) => r.wish),
+      reputation: this.reputation,
+    };
   }
 
-  /** 同一帧里积累的流失一次性结算：一批最多掉一级。 */
-  flushRepLoss(this: TavernScene) {
-    if (this.pendingRepLoss <= 0) return;
-    this.reputation = loseReputation(this.reputation, this.pendingRepLoss);
-    this.repLostToday += this.pendingRepLoss;
-    this.pendingRepLoss = 0;
+  /** 开张时按份数与配方一次性扣食材。 */
+  consumeSessionStock(this: TavernScene, menu: MenuPortion[]) {
+    const next = { ...this.inventory };
+    for (const m of menu) {
+      const dish = getDishById(m.dishId);
+      if (!dish) continue;
+      for (const id of dish.recipe) next[id] = Math.max(0, (next[id] ?? 0) - m.portions);
+    }
+    this.inventory = next;
   }
 
-  /** 玩家打开已打烊的一局：扣工资/租金、发目标奖励、天数 +1、记欠债天数。 */
+  /** 预生成一个随机事件：出现时刻、事件本身与涉及的食材在开张时定下。 */
+  rollEventScript(this: TavernScene, atMs: number): ScriptedEvent {
+    const event = pickRandomEvent(Math.random());
+    const ingredientId =
+      event.ingredients > 0
+        ? pickRewardIngredient()
+        : event.ingredients < 0
+          ? pickLossIngredient(this.inventory)
+          : null;
+    return { atMs, event, ingredientId };
+  }
+
+  /** 玩家打开已打烊的一局：扣工资/租金、天数 +1、记欠债天数。 */
   settleFinishedSession(this: TavernScene) {
     if (this.session !== "ended" || this.settling) return;
     this.focusTimer?.remove();
@@ -423,7 +462,6 @@ export class SessionMethods {
       rt.task = null;
       rt.char.setCarrying(false);
     });
-    this.flushRepLoss();
     this.displayedCoins = this.coins;
     playSfx("close");
     this.log("打烊，今日营业结束");
@@ -431,21 +469,22 @@ export class SessionMethods {
     this.lastLoanDues = this.settleLoans();
     this.lastRent = getDailyRent(this.level) + getFloorRent(this.floorsBuilt);
     this.coins -= this.lastRent;
-    this.settleDailyGoal();
+    this.day += 1;
     this.meta = updateMeta(this.meta, {
       served: this.sessionServed,
       revenue: this.sessionRevenue,
-      goalMet: this.lastGoalResult?.met ?? false,
       realmIndex: this.realmIndex(),
       day: Math.max(1, this.day - 1),
       level: this.level,
     });
     // 余额为负即欠债：不清档，只是不能扩张、常客不来（ADR-0020）
     this.negativeStreak = this.coins < 0 ? this.negativeStreak + 1 : 0;
-    // 结算完成后这一局就结束了；待结算状态不落盘
+    // 结算完成后这一局就结束了
     this.session = "idle";
+    this.sessionEstimate = null;
     this.startCelebration();
     this.buildSettlementOverlay();
+    this.menuAtOpen = [];
     this.save();
   }
 
@@ -465,54 +504,6 @@ export class SessionMethods {
     return details;
   }
 
-  /** 打烊时结算今日目标，发了奖励再翻到第二天。 */
-  settleDailyGoal(this: TavernScene) {
-    const goal = this.sessionGoal;
-    const sessionDay = this.day;
-    this.day += 1;
-    // 换日时保留玩家刚选的目标类型，只把目标值/奖励更新到新等级与天数
-    const nextOptions = getDailyGoalOptions(this.day, this.level);
-    this.dailyGoal = nextOptions.find((o) => o.kind === goal?.kind) ?? getDailyGoal(this.day, this.level);
-    if (!goal) return;
-    const stats = { served: this.sessionServed, revenue: this.sessionRevenue, wishes: this.sessionWishes };
-    const payout = getGoalPayout(goal, stats);
-    if (isFestivalDay(sessionDay)) {
-      payout.coins = Math.round(payout.coins * getFestivalGoalMultiplier(sessionDay));
-    }
-    const streakBonus = getStreakBonus(this.level);
-    const qualified = payout.met || payout.partial;
-    this.goalStreak = qualified ? this.goalStreak + 1 : 0;
-    const streakComplete = this.goalStreak >= GOAL_STREAK_TARGET;
-    const streakCount = streakComplete ? GOAL_STREAK_TARGET : this.goalStreak;
-    if (streakComplete) this.goalStreak = 0;
-    this.lastGoalResult = {
-      goal,
-      met: payout.met,
-      partial: payout.partial,
-      progress: payout.progress,
-      rewardCoins: payout.coins,
-      streakCount,
-      streakComplete,
-      streakCoins: streakBonus.coins,
-    };
-    if (!qualified) {
-      this.log(`第 ${this.day - 1} 日目标未达成：${goal.label}`);
-      return;
-    }
-    this.coins += payout.coins;
-    if (payout.met) this.notifyTask("goal_met");
-    this.log(
-      payout.met
-        ? `第 ${this.day - 1} 日目标达成：${goal.label}，赏 ${payout.coins} 灵石`
-        : `第 ${this.day - 1} 日目标差一点：${goal.label}（${payout.progress}/${goal.target}），半赏 ${payout.coins} 灵石`,
-    );
-    if (streakComplete) {
-      this.coins += streakBonus.coins;
-      this.log(`三日之约达成：连达 ${GOAL_STREAK_TARGET} 天，额外赏 ${streakBonus.coins} 灵石`);
-    }
-    this.displayedCoins = this.coins;
-  }
-
   // ===== 现实天色 =====
   /** 唯一的现实时间读取点；Debug 可以覆盖成白天/夜晚方便验证。 */
   realNow(this: TavernScene): Date {
@@ -526,9 +517,9 @@ export class SessionMethods {
     );
   }
 
-  /** 状态栏最右的现实时辰，如「子初三刻 · 夜 23:45」。 */
+  /** 状态栏最右的现实时间；古制与数字由设置决定（ADR-0028）。 */
   clockLabel(this: TavernScene): string {
-    return getRealClockLabel(getRealMinutes(this.realNow()));
+    return formatRealClockLabel(getRealMinutes(this.realNow()), getClockStyle(), getAncientOnly());
   }
 
   updateSky(this: TavernScene, _time: number) {

@@ -9,19 +9,17 @@ import {
   NIGHT_COLOR,
   WEATHERS,
   formatClock,
-  getGoalStatus,
   getQueueStatus,
-  getArrivalSchedule,
-  getClockMinutes,
   formatCountdown,
+  formatDuration,
+  formatRealClockLabel,
+  spreadSchedule,
   getRealMinutes,
   getRealClockLabel,
   getDaylightProgress,
   getNightProgress,
   isDaylight,
   realSkyColor,
-  getEventSchedule,
-  getSessionDurationMs,
   PATRON_KINDS,
   RANDOM_EVENTS,
   applyEvent,
@@ -34,23 +32,13 @@ import {
   getFloorRent,
   getPostCapPriceBonus,
   getTotalBoothCount,
-  getDailyGoal,
-  getDailyGoalOptions,
   getDailyGift,
   getDailyWeather,
-  getDailyRent,
   getDailySpecial,
-  getFestivalGoalMultiplier,
   getGiftStreak,
-  getStreakBonus,
-  GOAL_STREAK_TARGET,
   isFestivalDay,
   getDishFans,
-  getGoalCoinReward,
-  getGoalPayout,
-  getGoalProgress,
   getLoanDue,
-  isGoalMet,
   pickPatronKind,
   pickPatronName,
   pickRandomEvent,
@@ -362,19 +350,19 @@ describe("灵石商行", () => {
 });
 
 describe("顾客到店与天色", () => {
-  it("营业倒计时：4 秒一刻，开门到打烊共 4 分钟", () => {
-    expect(getSessionDurationMs()).toBe(240000);
+  it("倒计时与时长：mm:ss / 小时:分:秒；时长按人类单位", () => {
     expect(formatCountdown(240000)).toBe("4:00");
     expect(formatCountdown(61000)).toBe("1:01");
+    expect(formatCountdown(3_600_000)).toBe("1:00:00");
     expect(formatCountdown(-5)).toBe("0:00");
+    expect(formatDuration(12 * 60_000)).toBe("12 分钟");
+    expect(formatDuration(90 * 60_000)).toBe("1 小时 30 分");
   });
 
-  it("本局时间线只用于排期：到打烊封顶", () => {
-    expect(getClockMinutes(0)).toBe(480);
-    expect(getClockMinutes(3999)).toBe(480);
-    expect(getClockMinutes(4000)).toBe(495);
-    expect(getClockMinutes(240000)).toBe(23 * 60);
-    expect(getClockMinutes(999999)).toBe(23 * 60);
+  it("时钟标签：古制带现代时间，仅古制时省略，数字风只给时:分", () => {
+    expect(formatRealClockLabel(17 * 60 + 45, "ancient", false)).toBe("酉初三刻（17:45）");
+    expect(formatRealClockLabel(17 * 60 + 45, "ancient", true)).toBe("酉初三刻");
+    expect(formatRealClockLabel(17 * 60 + 45, "digital", false)).toBe("17:45 · 昼");
   });
 
   it("现实时钟：06:00–18:00 为白天，其余为夜晚", () => {
@@ -408,23 +396,14 @@ describe("顾客到店与天色", () => {
     expect(formatClock(21 * 60)).toBe("亥初");
   });
 
-  it("到店时刻：第一位开门即到，其余铺满到 21 点前", () => {
-    const window = 13 * 4 * 4000;
+  it("排期：count 个时刻均匀铺在整局里且升序", () => {
     for (const r of [0, 0.5, 0.999]) {
-      const times = getArrivalSchedule(5, () => r);
+      const times = spreadSchedule(5, 600_000, () => r);
       expect(times).toHaveLength(5);
-      expect(times[0]).toBeLessThanOrEqual(2200);
-      expect(times[4]).toBeLessThanOrEqual(window);
       expect([...times].sort((x, y) => x - y)).toEqual(times);
+      expect(times[4]).toBeLessThanOrEqual(600_000);
     }
-    expect(getArrivalSchedule(5, () => 0.5)[4]).toBeCloseTo(window * 0.8);
-    expect(getArrivalSchedule(0, Math.random)).toEqual([]);
-  });
-
-  it("事件时刻落在开门到戌初之间", () => {
-    const times = getEventSchedule(3, () => 0.999);
-    expect(times).toHaveLength(3);
-    expect(Math.max(...times)).toBeLessThan(11 * 4 * 4000);
+    expect(spreadSchedule(0, 600_000)).toEqual([]);
   });
 
 });
@@ -522,33 +501,10 @@ describe("食客类型与口味", () => {
     expect(getDishFans("not-a-dish")).toEqual([]);
   });
 
-  it("每日目标二选一，奖励与目标随等级增长；租金随等级上涨", () => {
-    const options = getDailyGoalOptions(1, 1);
-    expect(options).toHaveLength(2);
-    expect(new Set(options.map((o) => o.kind)).size).toBe(2);
-    for (const o of options) {
-      expect(o.target).toBeGreaterThan(0);
-      expect(o.rewardCoins).toBeGreaterThan(0);
-    }
-    expect(getDailyGoalOptions(1, 4)[0].target).toBeGreaterThan(options[0].target);
-    expect(getDailyRent(1)).toBe(12);
-    expect(getDailyRent(4)).toBeGreaterThan(getDailyRent(1));
-  });
-
-  it("三日之约奖励随等级提高，满三天有额外灵石", () => {
-    expect(GOAL_STREAK_TARGET).toBe(3);
-    const level1 = getStreakBonus(1);
-    const level4 = getStreakBonus(4);
-    expect(level1.coins).toBeGreaterThan(0);
-    expect(level4.coins).toBeGreaterThan(level1.coins);
-  });
-
-  it("每七天一次灯会，目标赏 ×1.5", () => {
+  it("每七天一次灯会", () => {
     expect(isFestivalDay(1)).toBe(false);
     expect(isFestivalDay(7)).toBe(true);
     expect(isFestivalDay(14)).toBe(true);
-    expect(getFestivalGoalMultiplier(7)).toBe(1.5);
-    expect(getFestivalGoalMultiplier(8)).toBe(1);
   });
 
   it("今日招牌按天轮换，只有一道菜时不设招牌", () => {
@@ -611,59 +567,6 @@ describe("随机事件", () => {
     expect(applyEvent(thief, { coins: 3, stock: {} }, null).coins).toBe(-1);
     const rain = RANDOM_EVENTS.find((e) => e.id === "rain")!;
     expect(applyEvent(rain, { coins: 0, stock: { lingshu: 0 } }, "lingshu").stock.lingshu).toBe(3);
-  });
-});
-
-describe("每日目标", () => {
-  it("两天一轮换，目标与奖励随等级成长", () => {
-    const goals = [1, 2].map((day) => getDailyGoal(day, 1));
-    expect(new Set(goals.map((g) => g.kind)).size).toBe(2);
-    expect(getDailyGoal(3, 1).kind).toBe(goals[0].kind);
-    for (const goal of goals) {
-      expect(goal.target).toBeGreaterThan(0);
-      expect(goal.rewardCoins).toBeGreaterThan(0);
-    }
-    expect(getDailyGoal(1, 5).target).toBeGreaterThan(getDailyGoal(1, 1).target);
-    expect(getDailyGoal(1, 5).rewardCoins).toBeGreaterThan(getDailyGoal(1, 1).rewardCoins);
-  });
-
-  it("进度按目标类型取对应统计，封顶不溢出", () => {
-    const revenue = getDailyGoal(1, 1);
-    expect(revenue.kind).toBe("revenue");
-    expect(getGoalProgress(revenue, { served: 9, revenue: revenue.target - 1, wishes: 0 })).toBe(
-      revenue.target - 1,
-    );
-    expect(getGoalProgress(revenue, { served: 0, revenue: 999, wishes: 0 })).toBe(revenue.target);
-    const wish = getDailyGoal(2, 1);
-    expect(wish.kind).toBe("wish");
-    expect(getGoalProgress(wish, { served: 0, revenue: 0, wishes: wish.target })).toBe(wish.target);
-  });
-
-  it("达到目标才算完成", () => {
-    const goal = getDailyGoal(1, 1);
-    expect(isGoalMet(goal, { served: 0, revenue: goal.target - 1, wishes: 0 })).toBe(false);
-    expect(isGoalMet(goal, { served: 0, revenue: goal.target, wishes: 0 })).toBe(true);
-  });
-
-  it("达成奖励随当日收入增加，负收入不扣奖励", () => {
-    const goal = getDailyGoal(1, 1);
-    expect(getGoalCoinReward(goal, 0)).toBe(goal.rewardCoins);
-    expect(getGoalCoinReward(goal, 100)).toBe(goal.rewardCoins + 15);
-    expect(getGoalCoinReward(goal, -5)).toBe(goal.rewardCoins);
-  });
-
-  it("差一点给半赏，太远则没有", () => {
-    const goal = getDailyGoal(1, 1);
-    const near = getGoalPayout(goal, { served: 0, revenue: goal.target - 1, wishes: 0 });
-    expect(near.met).toBe(false);
-    expect(near.partial).toBe(true);
-    expect(near.coins).toBeGreaterThan(0);
-    const far = getGoalPayout(goal, { served: 0, revenue: 0, wishes: 0 });
-    expect(far.partial).toBe(false);
-    expect(far.coins).toBe(0);
-    const met = getGoalPayout(goal, { served: 0, revenue: goal.target, wishes: 0 });
-    expect(met.met).toBe(true);
-    expect(met.coins).toBe(getGoalCoinReward(goal, goal.target));
   });
 });
 
@@ -763,7 +666,6 @@ describe("飞升开局与跨周目账簿", () => {
     const first = updateMeta(EMPTY_META, {
       served: 9,
       revenue: 63,
-      goalMet: true,
       realmIndex: 1,
       day: 1,
       level: 1,
@@ -774,14 +676,12 @@ describe("飞升开局与跨周目账簿", () => {
       revenue: 63,
       bestRevenue: 63,
       bestServed: 9,
-      goalsMet: 1,
       peakRealm: 1,
     });
     expect(first.topDays).toEqual([{ day: 1, level: 1, served: 9, revenue: 63 }]);
     const second = updateMeta(first, {
       served: 3,
       revenue: 20,
-      goalMet: false,
       realmIndex: 0,
       day: 2,
       level: 2,
@@ -791,7 +691,6 @@ describe("飞升开局与跨周目账簿", () => {
     expect(second.revenue).toBe(83);
     expect(second.bestRevenue).toBe(63);
     expect(second.bestServed).toBe(9);
-    expect(second.goalsMet).toBe(1);
     expect(second.peakRealm).toBe(1);
   });
 
@@ -801,8 +700,7 @@ describe("飞升开局与跨周目账簿", () => {
       meta = updateMeta(meta, {
         served: i,
         revenue,
-        goalMet: false,
-        realmIndex: 0,
+          realmIndex: 0,
         day: i + 1,
         level: 1,
       });
@@ -829,7 +727,6 @@ describe("飞升开局与跨周目账簿", () => {
         revenue: 5000,
         bestRevenue: 200,
         bestServed: 15,
-        goalsMet: 20,
         peakRealm: 7,
         topDays: [],
       },
@@ -848,10 +745,4 @@ describe("状态栏文字", () => {
     expect(getQueueStatus({ queued: 0, cap: 3, open: true, nextInMs: null }).text).toBe("排队 0/3 · 客人已到齐");
   });
 
-  it("今日目标：进度与达成", () => {
-    const goal = { kind: "revenue" as const, label: "收入", target: 40, rewardCoins: 10 };
-    expect(getGoalStatus(goal, 12)).toEqual({ text: "收入 12/40 灵石", reached: false });
-    expect(getGoalStatus(goal, 40)).toEqual({ text: "今日目标 ✓", reached: true });
-    expect(getGoalStatus({ ...goal, kind: "wish", target: 2 }, 1).text).toBe("口味 1/2 位");
-  });
 });

@@ -3,7 +3,7 @@ import Phaser from "phaser";
 import { loadAudioSettings, playSfx } from "../audio";
 import { NIGHT_COLOR } from "../logic";
 import { NIGHT_PANEL_Y, NIGHT_STRIP_Y, SCREEN_H, SCREEN_W, STATUS_BAR_H, XIAN_FONT } from "./constants";
-import type { TapText } from "./types";
+import type { BarButton, TapText } from "./types";
 import type { TavernScene } from "./TavernScene";
 
 export class UiMethods {
@@ -183,15 +183,25 @@ export class UiMethods {
     this.settingsButton = this.addUiButton(630, 94, () => this.buildSettingsOverlay(), { x: 14, y: 4 }, 8, "18px");
     this.settingsButton.setText("设置");
 
-    // 营业视图底部：回主界面 / 跳修炼；修炼视图底部：只读修为页 / 回主界面
-    this.businessHomeButton = this.addUiButton(170, 1186, () => this.enterHome(), { x: 24, y: 28 }, 6, "22px");
-    this.businessHomeButton.setBackgroundColor("#2a2418");
-    this.businessHomeButton.setText("返回主界面");
-    this.cultivationButton = this.addUiButton(550, 1186, () => this.enterCultivationView(), { x: 30, y: 28 }, 6, "22px");
-    this.cultivationButton.setBackgroundColor("#3a2e4a");
-    this.cultivationButton.setText("修为");
-    this.sessionSpeedupButton = this.addUiButton(360, 1186, () => this.requestSessionSpeedup(), { x: 16, y: 20 }, 6, "20px");
-    this.sessionSpeedupButton.setBackgroundColor("#3a2e4a");
+    // 营业视图底部四格均分：开张/营业中/结算 · 伙计 · 加速 · 返回
+    const slot = (i: number) => 90 + i * 180;
+    this.businessOpenButton = this.addBarButton(
+      slot(0),
+      1186,
+      168,
+      72,
+      "开张",
+      () => this.onBusinessAction(),
+    );
+    this.businessStaffButton = this.addBarButton(slot(1), 1186, 168, 72, "伙计", () => {
+      this.staffNotice = "";
+      this.buildStaffOverlay();
+    });
+    this.sessionSpeedupButton = this.addBarButton(slot(2), 1186, 168, 72, "加速", () =>
+      this.requestSessionSpeedup(),
+    );
+    this.businessHomeButton = this.addBarButton(slot(3), 1186, 168, 72, "返回", () => this.enterHome());
+    this.sessionSpeedupButton.rect.setFillStyle(0x3a2e4a);
     this.cultivationPageButton = this.addUiButton(170, 1186, () => this.buildCultivationOverlay(), { x: 30, y: 28 }, 6, "22px");
     this.cultivationPageButton.setBackgroundColor("#3a2e4a");
     this.cultivationPageButton.setText("修为");
@@ -265,6 +275,32 @@ export class UiMethods {
     layer.add(
       this.add.text(360, y + 40, label, { fontSize: "24px", color: "#f5e6c8" }).setOrigin(0.5),
     );
+  }
+
+  /** 定宽底栏按钮：外框固定、文字居中，四格刚好占满一屏。 */
+  addBarButton(
+    this: TavernScene,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    label: string,
+    onClick: () => void,
+    fontSize = "20px",
+  ): BarButton {
+    const rect = this.add.rectangle(0, 0, w, h, 0x2a2418, 1).setStrokeStyle(2, 0x6a5a3a, 0.85);
+    const text = this.add
+      .text(0, 0, label, { fontSize, color: "#f5e6c8", fontFamily: XIAN_FONT, align: "center", lineSpacing: 2 })
+      .setOrigin(0.5);
+    const box = this.add.container(x, y, [rect, text]).setDepth(31).setScrollFactor(0);
+    // 容器自己吃点击：孩子的位置会随容器变换，直接用显式命中区最稳
+    box
+      .setInteractive(new Phaser.Geom.Rectangle(-w / 2, -h / 2, w, h), Phaser.Geom.Rectangle.Contains)
+      .on("pointerdown", () => {
+        playSfx("click");
+        onClick();
+      });
+    return { box, label: text, rect };
   }
 
   addUiButton(

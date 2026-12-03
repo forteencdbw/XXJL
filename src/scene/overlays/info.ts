@@ -69,7 +69,7 @@ export class InfoOverlayMethods {
       `累计收益 ${meta.revenue} 灵石`,
       `单日最高 ${meta.bestRevenue} 灵石`,
       `单日最多 ${meta.bestServed} 位食客`,
-      `每日目标达成 ${meta.goalsMet} 次`,
+      `累计服务 ${meta.served} 位食客`,
       `掌柜最高境界 ${realmName}`,
     ];
     stats.forEach((line, i) => {

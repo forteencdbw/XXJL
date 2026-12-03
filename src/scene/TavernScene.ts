@@ -1,13 +1,13 @@
 // 主场景：字段（全部场景状态）、create/update 入口；方法按功能拆在 scene/ 其他文件。
 import Phaser from "phaser";
 import { createBooth } from "../booth";
-import { createShopkeeper, DISHES, getSessionDurationMs, EMPTY_META, getDailyWeather, localDateKey, STARTING_COINS, STARTING_JADE, startingStock } from "../logic";
-import type { DailyGoal, Employee, GatherAssignment, IngredientStock, MetaStats, WeatherDef } from "../logic";
+import { createShopkeeper, DISHES, EMPTY_META, getDailyWeather, localDateKey, STARTING_COINS, STARTING_JADE, startingStock } from "../logic";
+import type { Employee, GatherAssignment, IngredientStock, MenuPortion, MetaStats, RevenueEstimate, WeatherDef } from "../logic";
 import { newTaskState } from "../tasks";
 import type { TaskState } from "../tasks";
 import { Character } from "./Character";
 import { AUTOSAVE_MS, CAMERA_CLOSED_X, SCREEN_H, USE_VECTOR_TITLE } from "./constants";
-import type { Booth, BoothVisual, QueuedPatron, RegularGuest, SceneView, SessionPhase, StaffRuntime, TapText } from "./types";
+import type { BarButton, Booth, BoothVisual, QueuedPatron, RegularGuest, SceneView, ScriptedEvent, SessionPhase, StaffRuntime, TapText } from "./types";
 import { TextureMethods } from "./textures";
 import { TitleMethods } from "./title";
 import { HomeMethods } from "./home";
@@ -103,12 +103,9 @@ export class TavernScene extends Phaser.Scene {
   /** 通用确认弹窗与【指派】页。 */
   confirmLayer: Phaser.GameObjects.Container | null = null;
   assignmentOverlayLayer?: Phaser.GameObjects.Container;
-  /** 修仙界对本店的长期印象；服务客人累积，流失客人回退。 */
+  /** 修仙界对本店的长期印象：每局按收益折算，只影响稀客出现率与客单价（ADR-0026）。 */
   reputation = 0;
   repGainedToday = 0;
-  repLostToday = 0;
-  /** 同一帧内积累的流失，一次性结算，保证一批最多掉一级。 */
-  pendingRepLoss = 0;
   meta: MetaStats = { ...EMPTY_META };
   /** 吃过满意一餐的熟客，隔日还会回来点同一道菜。 */
   regulars: RegularGuest[] = [];
@@ -127,44 +124,31 @@ export class TavernScene extends Phaser.Scene {
   speedOffsetMs = 0;
   /** Debug：覆盖现实时刻（分钟），用于验证白天/夜晚画面；null = 用本机时间。 */
   debugClockMinutes: number | null = null;
-  /** 硬停时清场、未结账的客人数，结算单单独提示。 */
-  hardStopCleared = 0;
   selectedDishIds = new Set<string>();
+  /** 开张页里每道菜的份数（只影响收益与时长，不影响表演）。 */
+  menuPortions = new Map<string, number>();
+  /** 本局开张时锁定的菜单份数，结算单展示用。 */
+  menuAtOpen: MenuPortion[] = [];
+  /** 本局开张时锁定的预计收益；到打烊按它入账。 */
+  sessionEstimate: RevenueEstimate | null = null;
   dishCursor = 0;
+  /** 开张的现实时间戳与打烊时刻；营业按墙钟走，关页也继续（ADR-0026）。 */
   sessionStartedAt = 0;
-  /** 当天已成型的客人总数：开市时按声望锁定，营业中升级次日才生效。 */
+  sessionEndsAt = 0;
+  sessionDurationMs = 0;
+  /** 表演客流：时长 × 客流密度 + 声望等级。 */
   patronsTotal = 0;
-  /** 已经到过店（含排队时被拒）的客人数，用于判断名单是否走完。 */
+  /** 已经出场的表演食客数。 */
   patronsSpawned = 0;
   sessionServed = 0;
   firstGuestShown = false;
+  /** 本局锁定的收益；打烊时才加到灵石上。 */
   sessionRevenue = 0;
-  sessionLost = 0;
-  sessionWishes = 0;
-  /** 因食材不足而流失的客人数，结算时单独提示。 */
-  stockLost = 0;
-  /** 门口排满而流失的客人数，单独提示，避免玩家只看到总流失。 */
-  queueLost = 0;
-  goalAnnounced = false;
   day = 1;
   ascensions = 0;
   suppressSave = false;
   /** 读档恢复了一局被打断的营业，建完 UI 后提示一次。 */
   interruptedSession = false;
-  sessionGoal: DailyGoal | null = null;
-  /** 当天目标在进入这一天时锁定，之后升级装潢不会临时抬高目标。 */
-  dailyGoal: DailyGoal | null = null;
-  lastGoalResult: {
-    goal: DailyGoal;
-    met: boolean;
-    partial: boolean;
-    progress: number;
-    rewardCoins: number;
-    streakCount: number;
-    streakComplete: boolean;
-    streakCoins: number;
-  } | null = null;
-  goalStreak = 0;
   /** 本机日期与当日天气：跨天时在开店前刷新。 */
   todayKey = localDateKey();
   weather: WeatherDef = getDailyWeather(localDateKey());
@@ -209,9 +193,11 @@ export class TavernScene extends Phaser.Scene {
   clockText!: Phaser.GameObjects.Text;
   boothVisuals: BoothVisual[] = [];
 
-  /** 当天每位客人 / 每个随机事件的触发时刻（相对开门的现实毫秒，升序）。 */
+  /** 当天每位客人 / 每个随机事件的触发时刻（相对开张的现实毫秒，升序）。 */
   arrivalTimes: number[] = [];
   eventTimes: number[] = [];
+  /** 开张时预生成的随机事件：时刻、事件与涉及的食材（ADR-0026）。 */
+  eventScript: ScriptedEvent[] = [];
   eventsThisSession = 0;
   /** HUD 上显示的灵石数，收益到账时从这里滚动到真实值。 */
   displayedCoins = STARTING_COINS;
@@ -229,10 +215,11 @@ export class TavernScene extends Phaser.Scene {
   bankButton!: TapText;
   warehouseButton!: TapText;
   upgradeButton!: TapText;
-  /** 营业视图底部：回主界面、跳修炼、花仙玉立刻打烊。 */
-  businessHomeButton!: TapText;
-  cultivationButton!: TapText;
-  sessionSpeedupButton!: TapText;
+  /** 营业视图底部四格：开张/营业中/结算 · 伙计 · 加速 · 返回。 */
+  businessOpenButton!: BarButton;
+  businessStaffButton!: BarButton;
+  businessHomeButton!: BarButton;
+  sessionSpeedupButton!: BarButton;
   /** 修炼视图底部：只读修为页与回主界面。 */
   cultivationPageButton!: TapText;
   cultivationHomeButton!: TapText;
@@ -359,8 +346,8 @@ export class TavernScene extends Phaser.Scene {
           },
           skipDay: () => {
             if (this.session !== "running") return this.showHint("只有营业中才能跳到打烊");
-            // 把倒计时拨到 0：下一次 tick 会硬停，按当前视图决定是否直接结算
-            this.sessionStartedAt = Math.min(this.sessionStartedAt, this.time.now - getSessionDurationMs());
+            // 把结束时刻拨到此刻：下一次 tick 按满额结算
+            this.sessionEndsAt = Date.now();
           },
           toggleClock: () => {
             this.debugClockMinutes = this.debugClockMinutes === null ? 23 * 60 : this.debugClockMinutes === 23 * 60 ? 12 * 60 : null;

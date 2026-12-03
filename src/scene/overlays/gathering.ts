@@ -139,12 +139,12 @@ export class GatheringOverlayMethods {
     this.save();
   }
 
-  /** 花仙玉立刻打烊（二次确认）；等价于营业倒计时归零。 */
+  /** 花仙玉立即完工（二次确认），本局收益按满额结算（ADR-0026）。 */
   requestSessionSpeedup(this: TavernScene) {
     if (this.session !== "running" || this.settling) return;
     const cost = GAME.speedup.session;
     if (this.jade < cost) {
-      this.showHint(`仙玉不足：加速打烊需要 ${cost} 仙玉，先看广告`);
+      this.showHint(`仙玉不足：加速需要 ${cost} 仙玉，先看广告`);
       return;
     }
     if (!this.isSpeedupConfirm("session")) {
@@ -153,8 +153,8 @@ export class GatheringOverlayMethods {
     }
     this.jade -= cost;
     this.clearSpeedupConfirm();
-    this.log(`花 ${cost} 仙玉加速，直接打烊`);
-    this.hardStopSession();
+    this.log(`花 ${cost} 仙玉加速，本局立即完工`);
+    this.finishSession();
   }
 
   /** 右上角：仙玉与看广告入口（列表页与详情页共用）。 */

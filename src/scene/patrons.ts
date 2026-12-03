@@ -2,7 +2,7 @@
 import Phaser from "phaser";
 import { playSfx } from "../audio";
 import { GAME } from "../config";
-import { DISHES, INGREDIENT_BY_ID, PATRON_KINDS, applyEvent, getRepLevel, getTotalBoothCount, isRarePatron, pickLossIngredient, pickPatronKind, pickPatronName, pickPatronWish, pickRandomEvent, pickRewardIngredient } from "../logic";
+import { DISHES, INGREDIENT_BY_ID, PATRON_KINDS, applyEvent, getRepLevel, getTotalBoothCount, isRarePatron, pickPatronKind, pickPatronName, pickPatronWish } from "../logic";
 import type { PatronKind } from "../logic";
 import { Character } from "./Character";
 import type { CharacterLook } from "./Character";
@@ -290,10 +290,7 @@ export class PatronMethods {
 
     if (this.queue.length >= getTotalBoothCount(this.level, this.floorsBuilt)) {
       this.patronWalk(char, kind, 1620, true, () => char.destroy());
-      this.sessionLost += 1;
-      this.queueLost += 1;
       this.log(`${name}见门外排满，转身离去`);
-      this.showHint("门外排满了，新客转身离开——多安排人跑堂");
       return;
     }
 
@@ -313,17 +310,16 @@ export class PatronMethods {
     if (rare) this.showEventToast(`${name}（${kind.name}）亲临门外`, true);
   }
 
-  /** 随机事件：不打断操作，直接把结果记进见闻录并飘一条提示。 */
+  /** 随机事件：开张时已掷定结果，这里只播出并记进见闻录（ADR-0026）。 */
   triggerRandomEvent(this: TavernScene) {
-    const event = pickRandomEvent(Math.random());
-    // 送食材抽一味（稀有更少），扣食材只从有存货的里抽
-    const ingredientId =
-      event.ingredients > 0 ? pickRewardIngredient() : event.ingredients < 0 ? pickLossIngredient(this.inventory) : null;
+    const scripted = this.eventScript[this.eventsThisSession];
+    this.eventsThisSession += 1;
+    if (!scripted) return;
+    const { event, ingredientId } = scripted;
     const next = applyEvent(event, { coins: this.coins, stock: this.inventory }, ingredientId);
     this.coins = next.coins;
     this.displayedCoins = this.coins;
     this.inventory = next.stock;
-    this.eventsThisSession += 1;
     const parts: string[] = [];
     if (event.coins !== 0) parts.push(`灵石 ${event.coins > 0 ? "+" : ""}${event.coins}`);
     if (event.ingredients !== 0 && ingredientId) {

@@ -113,10 +113,10 @@ export const GAME = {
       reward: { coins: 20 },
     },
     {
-      id: "daily_goal",
-      title: "交差",
-      desc: "每天在菜单页选一个目标；达成（不是半赏）就能拿到赏金。",
-      objective: { kind: "goal_met", text: "达成一次每日目标", target: 1 },
+      id: "finish_session",
+      title: "收摊",
+      desc: "开张后等营业结束（或花仙玉加速），回店里看结算单，收益会自动入账。",
+      objective: { kind: "session_done", text: "完成一次营业", target: 1 },
       reward: { coins: 15, ingredients: { zhulu: 1 } },
     },
     {
@@ -159,28 +159,16 @@ export const GAME = {
 
   /** 营业中的节奏 */
   session: {
-    /** 营业倒计时：现实多少毫秒走一刻（游戏内 15 分钟）；开门到打烊的刻数 × 它 = 本局时长 */
-    msPerQuarter: 4000,
-    /** 几点开门（辰正 = 8） */
-    openHour: 8,
-    /** 几点打烊（子初 = 23）；到点后不再来客，店里客人走完即结算 */
-    closeHour: 23,
-    /** 最后一位客人最晚几点到；当天客人在开门到这个时刻之间均匀铺开 */
-    lastArrivalHour: 21,
     /** 每位客人到店时刻的随机浮动（0.3 = 前后浮动平均间隔的 30%） */
     arrivalJitter: 0.3,
-    /** 开门后第一位客人几毫秒内到，避免开局空等 */
-    firstArrivalMs: 2200,
-    /** 排队耐心（毫秒），再乘食客类型的耐心系数 */
+    /** 排队耐心（毫秒），再乘食客类型的耐心系数（纯表演节奏） */
     queuePatienceMs: 8000,
     /** 第 1 天排队耐心倍率（教学缓冲） */
     firstDayPatienceMultiplier: 2.2,
-    /** 第 1 天少来几位客人（教学缓冲） */
-    firstDayFewerPatrons: 1,
-    /** 用膳时长（毫秒），吃完离店结算 */
+    /** 用膳时长（毫秒），吃完离店 */
     diningMs: 4500,
 
-    // ===== 收益预定模型（ADR-0026）；上面那组固定时刻在步骤 2 删除 =====
+    // ===== 收益预定模型（ADR-0026）=====
     /** 每局基础营业时长（毫秒），菜单再往上加 */
     baseDurationMs: 10 * 60_000,
     /** 菜单每道菜的烹饪耗时先乘这个倍数，再加进基础时长 */
@@ -193,6 +181,8 @@ export const GAME = {
     minDurationMs: 5 * 60_000,
     /** 营业时长上限（毫秒） */
     maxDurationMs: 4 * 3_600_000,
+    /** 表演客流：每分钟平均来几位食客（纯表演，不参与结算） */
+    patronsPerMinute: 0.5,
   },
 
   /** 营业收益（ADR-0026）：收益 = Σ 份数 × 单价 × 各系数 */
@@ -442,40 +432,10 @@ export const GAME = {
     names: ["阿福", "小满", "石头", "春桃", "二柱", "秋菱", "长庚", "杏儿", "大勇", "青禾", "铁牛", "莲生", "冬瓜", "小鱼", "阿蛮", "柳芽"],
   },
 
-  /** 每日目标 */
-  dailyGoal: {
-    /** 收入目标 = revenueBase + revenuePerLevel × 等级 */
-    revenueBase: 30,
-    revenuePerLevel: 8,
-    /** 口味目标 = wishBase + ⌊等级 / wishLevelsPerStep⌋ */
-    wishBase: 1,
-    wishLevelsPerStep: 2,
-    /** 基础赏金 = rewardCoinsBase + rewardCoinsPerLevel × 等级 */
-    rewardCoinsBase: 8,
-    rewardCoinsPerLevel: 3,
-    /** 收入目标额外多给的赏金 */
-    revenueGoalExtraCoins: 4,
-    /** 赏金另加当日菜品收入的这个比例 */
-    revenueBonusRatio: 0.15,
-    /** 达到目标的这个比例给半赏 */
-    partialThreshold: 0.6,
-    /** 半赏比例 */
-    partialRewardRatio: 0.5,
-    /** 三日之约：连续几天达成 */
-    streakDays: 3,
-    /** 三日之约赏金 = streakCoinsBase + streakCoinsPerLevel × 等级 */
-    streakCoinsBase: 20,
-    streakCoinsPerLevel: 5,
-  },
-
   /** 灯会 */
   festival: {
     /** 每几天一次 */
     interval: 7,
-    /** 当天多来几位客人（旧版客流用，步骤 2 删除） */
-    extraPatrons: 3,
-    /** 目标赏金倍率（旧版每日目标用，步骤 2 删除） */
-    goalCoinMultiplier: 1.5,
     /** 灯会当天本局收益倍率（ADR-0026） */
     revenueMultiplier: 1.5,
   },
@@ -579,12 +539,10 @@ export const GAME = {
 
   /** 随机事件 */
   events: {
-    /** 每多少位客人可触发一次 */
-    patronsPerEvent: 5,
-    /** 每天最多几次 */
+    /** 每多少分钟营业时间触发一次（ADR-0026：开张时预生成） */
+    minutesPerEvent: 20,
+    /** 每次营业最多几个 */
     maxPerSession: 4,
-    /** 几点以后不再触发（戌初 = 19）；触发时刻随机落在开门到这个时刻之间 */
-    lastHour: 19,
     /** coins/ingredients 可为负；weight 抽取权重 */
     pool: [
       { id: "rain", text: "灵雨润田，后厨凭空多出一筐食材", kind: "good", coins: 0, ingredients: 3, weight: 2 },
@@ -647,8 +605,8 @@ export function validateConfig(cfg: GameConfig): string[] {
   });
   if (cfg.gathering.cooldownMs < 1000) errors.push("gathering.cooldownMs 至少 1000 毫秒");
   const goalKinds = new Set([
-    "assign", "start_session", "serve", "open_gather", "gather", "open_warehouse",
-    "hire", "job_change", "goal_met", "loan", "level", "floors", "reputation", "realm",
+    "assign", "start_session", "session_done", "serve", "open_gather", "gather", "open_warehouse",
+    "hire", "job_change", "loan", "level", "floors", "reputation", "realm",
   ]);
   const taskIds = new Set(cfg.tasks.map((t) => t.id));
   if (taskIds.size !== cfg.tasks.length) errors.push("tasks 里有重复的 id");
@@ -677,11 +635,6 @@ export function validateConfig(cfg: GameConfig): string[] {
     }),
   );
   const se = cfg.session;
-  if (!(se.openHour < se.lastArrivalHour && se.lastArrivalHour <= se.closeHour && se.closeHour <= 24))
-    errors.push("session 时刻要满足 openHour < lastArrivalHour ≤ closeHour ≤ 24");
-  if (!(se.openHour < cfg.events.lastHour && cfg.events.lastHour <= se.closeHour))
-    errors.push("events.lastHour 要在 session.openHour 与 closeHour 之间");
-  if (se.msPerQuarter < 100) errors.push("session.msPerQuarter 至少 100 毫秒");
   if (!(se.minDurationMs > 0 && se.minDurationMs < se.maxDurationMs))
     errors.push("session 要满足 0 < minDurationMs < maxDurationMs");
   if (se.baseDurationMs <= 0 || se.dishWorkMultiplier <= 0 || se.durationPerLevel < 0)
@@ -693,7 +646,6 @@ export function validateConfig(cfg: GameConfig): string[] {
     errors.push("clock 要满足 0 ≤ dayStartHour < dayEndHour ≤ 24");
   for (const [path, v] of [
     ["regulars.returnChance", cfg.regulars.returnChance],
-    ["dailyGoal.partialThreshold", cfg.dailyGoal.partialThreshold],
     ["session.arrivalJitter", cfg.session.arrivalJitter],
   ] as const) {
     if (v > 1) errors.push(`${path} 是比例，不能大于 1（现在是 ${v}）`);

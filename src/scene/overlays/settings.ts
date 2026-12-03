@@ -1,5 +1,7 @@
-// 二级页面：设置（背景音乐、音效音量）与玩法、账簿、存档入口。音量跟设备走，不进存档。
+// 二级页面：设置（音量、时钟显示）与玩法、账簿、存档入口。设置跟设备走，不进存档。
 import { getAudioSettings, playSfx, setBgmVolume, setSfxVolume } from "../../audio";
+import { getAncientOnly, getClockStyle, setAncientOnly, setClockStyle } from "../../clocksettings";
+import type { ClockStyle } from "../../logic";
 import { XIAN_FONT } from "../constants";
 import type { TavernScene } from "../TavernScene";
 
@@ -12,6 +14,47 @@ export class SettingsOverlayMethods {
     const audio = getAudioSettings();
     this.addVolumeSlider(layer, 220, "背景音乐", "暂无背景音乐，音量先存着", audio.bgm, setBgmVolume);
     this.addVolumeSlider(layer, 380, "音效", "", audio.sfx, setSfxVolume);
+
+    // 状态栏时钟：古制 / 数字；另有「仅显示古制时间」全局开关（ADR-0028）
+    const style = getClockStyle();
+    const ancientOnly = getAncientOnly();
+    layer.add(this.add.text(60, 480, "状态栏时钟", { fontSize: "24px", color: "#f5e6c8" }));
+    ([
+      ["ancient", "古制"],
+      ["digital", "数字"],
+    ] as const).forEach(([value, label], i) => {
+      const x = 220 + i * 140;
+      const on = style === value;
+      const card = this.add
+        .rectangle(x, 512, 120, 54, on ? 0x3a1a14 : 0x14100c)
+        .setStrokeStyle(2, on ? 0xd9b45a : 0x4a3a2a)
+        .setInteractive({ useHandCursor: true })
+        .on("pointerup", () => {
+          playSfx("click");
+          setClockStyle(value as ClockStyle);
+          this.buildSettingsOverlay();
+        });
+      layer.add([
+        card,
+        this.add.text(x, 512, label, { fontSize: "22px", color: on ? "#ffe6a8" : "#999999", fontFamily: XIAN_FONT }).setOrigin(0.5),
+      ]);
+    });
+    const boxColor = ancientOnly ? 0xd9b45a : 0x4a3a2a;
+    const box = this.add
+      .rectangle(60, 604, 30, 30, ancientOnly ? 0x3a1a14 : 0x14100c)
+      .setStrokeStyle(2, boxColor)
+      .setInteractive({ useHandCursor: true })
+      .on("pointerup", () => {
+        playSfx("click");
+        setAncientOnly(!ancientOnly);
+        this.buildSettingsOverlay();
+      });
+    layer.add([
+      box,
+      this.add.text(60, 604, ancientOnly ? "✓" : "", { fontSize: "22px", color: "#ffe6a8" }).setOrigin(0.5),
+      this.add.text(112, 592, "仅显示古制时间（不附 17:45）", { fontSize: "19px", color: "#c8b8a0" }),
+    ]);
+
     const entries: [string, () => void][] = [
       ["玩法", () => this.showHelp()],
       ["账簿", () => this.buildRecordOverlay()],
@@ -21,11 +64,11 @@ export class SettingsOverlayMethods {
     entries.forEach(([label, open], i) => {
       const x = 160 + i * 200;
       const card = this.add
-        .rectangle(x, 580, 170, 72, 0x14100c, 0.97)
+        .rectangle(x, 700, 170, 72, 0x14100c, 0.97)
         .setStrokeStyle(2, 0x8a7a5a, 0.75)
         .setInteractive({ useHandCursor: true })
         .on("pointerup", () => (playSfx("click"), open()));
-      const text = this.add.text(x, 580, label, { fontSize: "24px", color: "#dfe8f4", fontFamily: XIAN_FONT }).setOrigin(0.5);
+      const text = this.add.text(x, 700, label, { fontSize: "24px", color: "#dfe8f4", fontFamily: XIAN_FONT }).setOrigin(0.5);
       layer.add([card, text]);
     });
   }

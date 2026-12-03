@@ -250,25 +250,23 @@ export function getWalkSpeed(stars: number): number {
 /** 一刻 = 15 分钟；本局倒计时按刻推进。 */
 export const MINUTES_PER_QUARTER = 15;
 
-function hourToMs(hours: number): number {
-  return (hours * 60 / MINUTES_PER_QUARTER) * C.session.msPerQuarter;
-}
-
-/** 从开门到打烊的现实毫秒数，也就是一局的固定倒计时。 */
-export function getSessionDurationMs(): number {
-  return hourToMs(C.session.closeHour - C.session.openHour);
-}
-
 /** 剩余毫秒 → mm:ss。 */
 export function formatCountdown(ms: number): string {
   const seconds = Math.max(0, Math.ceil(ms / 1000));
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+  const h = Math.floor(seconds / 3600);
+  const m = Math.floor((seconds % 3600) / 60);
+  const s = seconds % 60;
+  return h > 0
+    ? `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`
+    : `${m}:${String(s).padStart(2, "0")}`;
 }
 
-/** 营业已过现实毫秒 → 本局时间线（分钟数）；只用于到店/事件排期，不显示给玩家。 */
-export function getClockMinutes(elapsedMs: number): number {
-  const quarters = Math.floor(Math.max(0, elapsedMs) / C.session.msPerQuarter);
-  return Math.min(C.session.closeHour * 60, C.session.openHour * 60 + quarters * MINUTES_PER_QUARTER);
+/** 时长 → 「2 小时 13 分」/「18 分钟」；不足 1 分钟按 1 分钟。 */
+export function formatDuration(ms: number): string {
+  const totalMin = Math.max(1, Math.round(ms / 60_000));
+  const h = Math.floor(totalMin / 60);
+  const m = totalMin % 60;
+  return h > 0 ? `${h} 小时${m > 0 ? ` ${m} 分` : ""}` : `${m} 分钟`;
 }
 
 // ===== 营业：时长与收益（ADR-0026）=====
@@ -408,6 +406,25 @@ export function getRealClockLabel(minutes: number): string {
   return `${formatClock(total)} · ${isDaylight(total) ? "昼" : "夜"} ${hh}:${mm}`;
 }
 
+/** 状态栏时钟的两种风格（ADR-0028）。 */
+export type ClockStyle = "ancient" | "digital";
+
+/**
+ * 现实时间标签：古制默认带现代时间（`酉初三刻（17:45）`），
+ * 勾选「仅显示古制」后省略括号；数字风只给 `17:45 · 昼`。
+ */
+export function formatRealClockLabel(minutes: number, style: ClockStyle, ancientOnly: boolean): string {
+  const total = Math.floor(normalizeMinutes(minutes));
+  const hh = String(Math.floor(total / 60)).padStart(2, "0");
+  const mm = String(total % 60).padStart(2, "0");
+  const hhmm = `${hh}:${mm}`;
+  if (style === "ancient" || ancientOnly) {
+    const ancient = formatClock(total);
+    return ancientOnly ? ancient : `${ancient}（${hhmm}）`;
+  }
+  return `${hhmm} · ${isDaylight(total) ? "昼" : "夜"}`;
+}
+
 function mixColor(a: number, b: number, k: number): number {
   const ar = (a >> 16) & 0xff;
   const ag = (a >> 8) & 0xff;
@@ -463,25 +480,17 @@ export function formatClock(minutes: number): string {
 }
 
 /**
- * 当天每位客人的到店时刻（相对开门的现实毫秒，升序）：第一位开门即到，
- * 其余在开门到 lastArrivalHour 之间均匀铺开，各自随机前后浮动。rand 返回 [0,1)。
+ * 把 count 个时刻均匀铺在一局时长里，带随机浮动（升序，相对开张）。
+ * 表演层用它排食客与特殊客人的出场；事件同理（ADR-0026）。
  */
-export function getArrivalSchedule(count: number, rand: () => number): number[] {
-  if (count <= 0) return [];
-  const window = hourToMs(C.session.lastArrivalHour - C.session.openHour);
-  const step = window / count;
-  const times = [Math.min(C.session.firstArrivalMs, step)];
-  for (let i = 1; i < count; i++) {
-    const jitter = (rand() * 2 - 1) * C.session.arrivalJitter * step;
-    times.push(Math.min(window, Math.max(0, step * i + jitter)));
-  }
-  return times.sort((a, b) => a - b);
-}
-
-/** 当天随机事件的触发时刻（相对开门的现实毫秒，升序），落在开门到 events.lastHour 之间。 */
-export function getEventSchedule(count: number, rand: () => number): number[] {
-  const window = hourToMs(C.events.lastHour - C.session.openHour);
-  return Array.from({ length: Math.max(0, count) }, () => rand() * window).sort((a, b) => a - b);
+export function spreadSchedule(count: number, durationMs: number, rand: () => number = Math.random): number[] {
+  if (count <= 0 || durationMs <= 0) return [];
+  const step = durationMs / count;
+  const jitter = Math.min(1, Math.max(0, C.session.arrivalJitter));
+  return Array.from({ length: Math.max(0, Math.floor(count)) }, (_, i) => {
+    const at = step * (i + 0.5) + (rand() * 2 - 1) * jitter * step;
+    return Math.round(Math.min(durationMs, Math.max(0, at)));
+  }).sort((a, b) => a - b);
 }
 
 // ===== 食客类型与口味 =====
@@ -682,108 +691,17 @@ export function applyEvent(event: RandomEventDef, state: EventState, ingredientI
   };
 }
 
-// ===== 每日目标 =====
-export type DailyGoalKind = "revenue" | "wish";
-
-export interface DailyGoal {
-  kind: DailyGoalKind;
-  label: string;
-  target: number;
-  rewardCoins: number;
-}
-
-export interface SessionStats {
-  served: number;
-  revenue: number;
-  wishes: number;
-}
-
-/** 每日目标按天轮换，难度随酒楼等级成长；奖励跟着等级走。 */
-export function getDailyGoal(day: number, level: number): DailyGoal {
-  return getDailyGoalOptions(day, level)[(Math.max(1, day) - 1) % 2];
-}
-
-export function getGoalProgress(goal: DailyGoal, stats: SessionStats): number {
-  const value = goal.kind === "revenue" ? stats.revenue : stats.wishes;
-  return Math.min(goal.target, Math.max(0, value));
-}
-
-export function isGoalMet(goal: DailyGoal, stats: SessionStats): boolean {
-  return getGoalProgress(goal, stats) >= goal.target;
-}
-
-export interface GoalPayout {
-  met: boolean;
-  partial: boolean;
-  progress: number;
-  coins: number;
-}
-
-/** 每天二选一的目标：收入/口味，奖励略有差异，让玩家按今日菜单做选择。 */
-export function getDailyGoalOptions(_day: number, level: number): DailyGoal[] {
-  const G = C.dailyGoal;
-  const rewardCoins = G.rewardCoinsBase + level * G.rewardCoinsPerLevel;
-  const revenueTarget = G.revenueBase + level * G.revenuePerLevel;
-  const wishTarget = G.wishBase + Math.floor(level / G.wishLevelsPerStep);
-  return [
-    {
-      kind: "revenue",
-      label: `本日收入 ${revenueTarget} 灵石`,
-      target: revenueTarget,
-      rewardCoins: rewardCoins + G.revenueGoalExtraCoins,
-    },
-    {
-      kind: "wish",
-      label: `满足 ${wishTarget} 位食客的口味`,
-      target: wishTarget,
-      rewardCoins: rewardCoins,
-    },
-  ];
-}
-
+// ===== 每日收益与灯会 =====
 /** 每天的店面租金，按等级缓慢上涨；结算时扣除。 */
 export function getDailyRent(level: number): number {
   return C.tavern.rentBase + Math.max(1, level) * C.tavern.rentPerLevel;
 }
 
-/** 每七天一次灯会：客流更旺、目标赏更高，给长局一个周节奏。 */
+/** 每七天一次灯会：本局收益更高，给长局一个周节奏。 */
 export const FESTIVAL_INTERVAL = C.festival.interval;
 
 export function isFestivalDay(day: number): boolean {
   return Math.max(1, day) % FESTIVAL_INTERVAL === 0;
-}
-
-/** 灯会日目标赏金倍率。 */
-export function getFestivalGoalMultiplier(day: number): number {
-  return isFestivalDay(day) ? C.festival.goalCoinMultiplier : 1;
-}
-
-/** 连续三天达成（或拿到半赏）目标的三日之约奖励。 */
-export const GOAL_STREAK_TARGET = C.dailyGoal.streakDays;
-
-export function getStreakBonus(level: number): { coins: number } {
-  return { coins: C.dailyGoal.streakCoinsBase + Math.max(1, level) * C.dailyGoal.streakCoinsPerLevel };
-}
-
-/** 差一点也算数：达成给全赏，达到目标 60% 给半赏，避免 6/7、61/64 这类一整天空手。 */
-export function getGoalPayout(goal: DailyGoal, stats: SessionStats): GoalPayout {
-  const progress = getGoalProgress(goal, stats);
-  const met = progress >= goal.target;
-  const partial = !met && progress >= Math.ceil(goal.target * C.dailyGoal.partialThreshold);
-  const fullCoins = getGoalCoinReward(goal, stats.revenue);
-  return {
-    met,
-    partial,
-    progress,
-    coins: met ? fullCoins : partial ? Math.max(1, Math.round(fullCoins * C.dailyGoal.partialRewardRatio)) : 0,
-  };
-}
-
-/** 目标奖励 = 基础灵石 + 当日菜品收入的 15%，让高流水的一天也值得为目标调整打法。 */
-export const GOAL_REVENUE_BONUS = C.dailyGoal.revenueBonusRatio;
-
-export function getGoalCoinReward(goal: DailyGoal, revenue: number): number {
-  return goal.rewardCoins + Math.round(Math.max(0, revenue) * GOAL_REVENUE_BONUS);
 }
 
 // ===== 天气：按本机日期轮换，纯装饰 =====
@@ -855,20 +773,12 @@ export function getQueueStatus(s: { queued: number; cap: number; open: boolean; 
   return { text: `排队 ${count} · 客人已到齐`, tone: "done" };
 }
 
-/** 状态栏的今日目标一行：达成后显示 ✓。 */
-export function getGoalStatus(goal: DailyGoal, progress: number): { text: string; reached: boolean } {
-  const reached = progress >= goal.target;
-  const [prefix, unit] = goal.kind === "revenue" ? ["收入", " 灵石"] : ["口味", " 位"];
-  return { text: reached ? "今日目标 ✓" : `${prefix} ${progress}/${goal.target}${unit}`, reached };
-}
-
 export interface MetaStats {
   days: number;
   served: number;
   revenue: number;
   bestRevenue: number;
   bestServed: number;
-  goalsMet: number;
   /** 掌柜到过的最高境界下标。 */
   peakRealm: number;
   /** 本机单日收入前 5，按收入降序。 */
@@ -881,14 +791,13 @@ export const EMPTY_META: MetaStats = {
   revenue: 0,
   bestRevenue: 0,
   bestServed: 0,
-  goalsMet: 0,
   peakRealm: 0,
   topDays: [],
 };
 
 export function updateMeta(
   meta: MetaStats,
-  session: { served: number; revenue: number; goalMet: boolean; realmIndex: number; day: number; level: number },
+  session: { served: number; revenue: number; realmIndex: number; day: number; level: number },
 ): MetaStats {
   const topDays = [
     ...meta.topDays,
@@ -907,7 +816,6 @@ export function updateMeta(
     revenue: meta.revenue + Math.max(0, session.revenue),
     bestRevenue: Math.max(meta.bestRevenue, session.revenue),
     bestServed: Math.max(meta.bestServed, session.served),
-    goalsMet: meta.goalsMet + (session.goalMet ? 1 : 0),
     peakRealm: Math.max(meta.peakRealm, session.realmIndex),
     topDays,
   };

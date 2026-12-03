@@ -1,5 +1,5 @@
-// 结算弹窗。
-import { DISHES, GOAL_STREAK_TARGET, getDailySpecial, getRepLevelInfo, getUpgradeCost, isFestivalDay } from "../../logic";
+// 结算弹窗：本局收益在开张时已锁定，这里只列账与明日预告（ADR-0026）。
+import { DISHES, getDailySpecial, getRepLevelInfo, getUpgradeCost, isFestivalDay } from "../../logic";
 import { CARD_W, SCREEN_H, SCREEN_W, STATUS_BAR_H, XIAN_FONT } from "../constants";
 import type { TavernScene } from "../TavernScene";
 
@@ -40,48 +40,40 @@ export class SettlementOverlayMethods {
     const totalLoan = this.lastLoanDues.reduce((sum, d) => sum + d.due, 0);
     const totalRent = this.lastRent;
     const netIncome = this.sessionRevenue - totalWage - totalLoan - totalRent;
+    const menuLines = this.menuAtOpen
+      .map((m) => {
+        const dish = DISHES.find((d) => d.id === m.dishId);
+        return dish ? `${dish.name} × ${m.portions} 份` : null;
+      })
+      .filter((line): line is string => !!line);
     const summary = [
-      ...(this.lastGift
-        ? [`开市利是：累计 ${this.lastGift.streak} 天 · +${this.lastGift.coins} 灵石`]
-        : []),
-      `声望：${getRepLevelInfo(this.reputation).title} · +${this.repGainedToday} / −${this.repLostToday} → ${this.reputation}`,
+      ...(this.lastGift ? [`开市利是：累计 ${this.lastGift.streak} 天 · +${this.lastGift.coins} 灵石`] : []),
+      `声望：${getRepLevelInfo(this.reputation).title} · +${this.repGainedToday} → ${this.reputation}`,
       `工资合计：${totalWage} 灵石`,
       `店面租金：${totalRent} 灵石`,
       `商行还账：${totalLoan} 灵石`,
       `余下：${this.coins} 灵石${this.coins < 0 ? `（欠债 ${this.negativeStreak} 日：不能扩建雇人，常客不来）` : ""}`,
-      `流失食客：${this.sessionLost} 位`,
     ];
-    if (this.stockLost > 0) {
-      summary.push(`食材不足流失：${this.stockLost} 位（下次先去采集）`);
-    }
-    if (this.queueLost > 0) {
-      summary.push(`排队溢出流失：${this.queueLost} 位（门口排满，先招待）`);
-    }
-    if (this.hardStopCleared > 0) {
-      summary.push(`打烊清场：${this.hardStopCleared} 位未结账（不计收入、不扣声望）`);
-    }
     const nextSpecial = DISHES.find(
       (d) => d.id === getDailySpecial(this.day, this.level, this.unlockedDishIds()),
     );
     summary.push(
       isFestivalDay(this.day)
-        ? "明日：灯会 · 客流更旺 · 目标赏 ×1.5（别错过）"
-        : `明日：${nextSpecial ? `招牌 ${nextSpecial.name}` : "暂无招牌"} · 目标可自选`,
+        ? "明日：灯会 · 本局收益 ×1.5（别错过）"
+        : `明日：${nextSpecial ? `招牌 ${nextSpecial.name}` : "暂无招牌"}`,
     );
-    const nextCost = getUpgradeCost(this.level);
-    summary.push(`下一阶：${nextCost} 灵石 → Lv${this.level + 1}，店内会添新陈设`);
+    summary.push(`下一阶：${getUpgradeCost(this.level)} 灵石 → Lv${this.level + 1}，店内会添新陈设`);
     // 卡片高度按明细行数算，保证内容不溢出
     const cardHeight =
       212 +
       (this.lastWages.length > 0 ? 30 + this.lastWages.length * 28 + 10 : 0) +
       (this.lastLoanDues.length > 0 ? 30 + this.lastLoanDues.length * 28 + 10 : 0) +
-      (this.lastGoalResult ? 86 : 0) +
+      (menuLines.length > 0 ? 30 + menuLines.length * 26 + 10 : 0) +
       summary.length * 34 +
       100;
     const { panel, left } = this.buildPopupCard(cardHeight, 100);
 
     panel.add(this.add.text(left, 20, "今日营业结束", { fontSize: "34px", color: "#ffe6a8", fontFamily: XIAN_FONT }));
-    // 第一眼先给一天的结论：净赚多少、目标怎么样，而不是一屏会计科目
     panel.add(this.add.text(left, 76, "今日净收益", { fontSize: "17px", color: "#a89472" }));
     panel.add(
       this.add.text(left, 94, `${netIncome >= 0 ? "+" : ""}${netIncome} 灵石`, {
@@ -94,31 +86,21 @@ export class SettlementOverlayMethods {
       this.add.text(
         left,
         158,
-        `服务 ${this.sessionServed} 位 · 收入 ${this.sessionRevenue} · 支出 ${
-          totalWage + totalLoan + totalRent
-        }`,
+        `演出 ${this.sessionServed} 位 · 本局收入 ${this.sessionRevenue} · 支出 ${totalWage + totalLoan + totalRent}`,
         { fontSize: "17px", color: "#c8b8a0" },
       ),
     );
-    const goalState = this.lastGoalResult
-      ? this.lastGoalResult.met
-        ? "目标达成"
-        : this.lastGoalResult.partial
-          ? "目标差一点"
-          : "目标未达成"
-      : "";
-    const streakState = this.lastGoalResult
-      ? this.lastGoalResult.streakComplete
-        ? "三日之约达成"
-        : `三日之约 ${this.lastGoalResult.streakCount}/${GOAL_STREAK_TARGET}`
-      : "";
-    panel.add(
-      this.add.text(left, 184, [goalState, streakState].filter(Boolean).join(" · "), {
-        fontSize: "17px",
-        color: this.lastGoalResult?.met ? "#e0c060" : "#a89472",
-      }),
-    );
     let y = 212;
+
+    if (menuLines.length > 0) {
+      panel.add(this.add.text(left, y, "本局菜单", { fontSize: "18px", color: "#aaaaaa" }));
+      y += 30;
+      for (const line of menuLines) {
+        panel.add(this.add.text(left + 16, y, line, { fontSize: "19px", color: "#e8e8e8" }));
+        y += 26;
+      }
+      y += 10;
+    }
 
     if (this.lastWages.length > 0) {
       panel.add(this.add.text(left, y, "伙计工钱", { fontSize: "18px", color: "#aaaaaa" }));
@@ -145,51 +127,6 @@ export class SettlementOverlayMethods {
         y += 28;
       }
       y += 10;
-    }
-
-    if (this.lastGoalResult) {
-      const {
-        goal,
-        met,
-        partial,
-        progress,
-        rewardCoins,
-        streakCount,
-        streakComplete,
-        streakCoins,
-      } = this.lastGoalResult;
-      panel.add(
-        this.add
-          .rectangle(left - 8, y - 8, CARD_W - 20, 90, 0x14100c, 0.97)
-          .setOrigin(0, 0)
-          .setStrokeStyle(1, 0xd9b45a, 0.55),
-      );
-      panel.add(this.add.text(left, y, `今日目标 · ${goal.label}`, { fontSize: "19px", color: "#e0c9a0" }));
-      y += 26;
-      panel.add(
-        this.add.text(
-          left + 16,
-          y,
-          met
-            ? `达成！+${rewardCoins} 灵石`
-            : partial
-              ? `差一点（${progress}/${goal.target}）· 半赏 +${rewardCoins} 灵石`
-              : `未达成（${progress}/${goal.target}）`,
-          { fontSize: "21px", color: met ? "#9fdf6a" : partial ? "#e0c060" : "#999999" },
-        ),
-      );
-      y += 30;
-      panel.add(
-        this.add.text(
-          left + 16,
-          y,
-          streakComplete
-            ? `三日之约达成！额外 +${streakCoins} 灵石`
-            : `三日之约 ${streakCount}/${GOAL_STREAK_TARGET} · 满 ${GOAL_STREAK_TARGET} 天赏 ${streakCoins} 灵石`,
-          { fontSize: "17px", color: streakComplete ? "#9fdf6a" : "#c8b8a0" },
-        ),
-      );
-      y += 28;
     }
 
     summary.forEach((line) => {

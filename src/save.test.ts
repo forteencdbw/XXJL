@@ -11,26 +11,34 @@ describe("存档编解码", () => {
   });
 
   it("旧档重开继承仙缘、性别、灵根、账簿与利是，其余归零", () => {
-    const meta = { days: 9, served: 50, revenue: 900, bestRevenue: 200, bestServed: 12, goalsMet: 4, peakRealm: 1, topDays: [] };
+    const meta = { days: 9, served: 50, revenue: 900, bestRevenue: 200, bestServed: 12, peakRealm: 1, topDays: [] };
     const tasks = { activeId: "gather_food", progress: 0, completed: ["open_shop", "first_order"] };
     const s = newSave({ ascensions: 2, playerGender: "female", shopkeeperRoot: ["fire"], meta, lastGiftDate: "2026-11-01", giftStreak: 3, jade: 7, tasks });
     expect(s).toMatchObject({ ascensions: 2, playerGender: "female", meta, lastGiftDate: "2026-11-01", giftStreak: 3, day: 1, coins: newSave().coins, jade: 7, tasks });
     expect(s.shopkeeper.root).toEqual(["fire"]);
   });
 
-  it("营业中快照：收入与当日目标存得下、脏数据被清洗", () => {
-    const goal = { kind: "revenue" as const, label: "本日收入", target: 80, rewardCoins: 12 };
+  it("营业中快照：结束时刻、收益与事件表存得下、脏数据被清洗", () => {
     const s = newSave();
-    s.session = { day: 1, goal, revenue: 55, served: 3, wishes: 1 };
-    expect(parseSave(JSON.parse(JSON.stringify(s)))?.session).toEqual(s.session);
-    const dirty = { ...s, session: { day: 0, goal: { kind: "nope" }, revenue: -5, served: "x" } };
-    expect(parseSave(JSON.parse(JSON.stringify(dirty)))?.session).toEqual({
+    s.session = {
       day: 1,
-      goal: null,
-      revenue: 0,
-      served: 0,
-      wishes: 0,
-    });
+      startedAt: 1000,
+      endsAt: 61_000,
+      revenue: 55,
+      menu: [{ dishId: "stirfry", portions: 4 }],
+      events: [
+        {
+          atMs: 5000,
+          event: { id: "rain", text: "雨", kind: "good", coins: 0, ingredients: 2, weight: 1 },
+          ingredientId: "lingshu",
+        },
+      ],
+      eventsDone: 0,
+      served: 3,
+    };
+    expect(parseSave(JSON.parse(JSON.stringify(s)))?.session).toEqual(s.session);
+    const dirty = { ...s, session: { day: 0, startedAt: 5, endsAt: 1, revenue: -5, menu: "x", events: [{}] } };
+    expect(parseSave(JSON.parse(JSON.stringify(dirty)))?.session).toBeUndefined();
     expect(parseSave(JSON.parse(JSON.stringify(newSave())))?.session).toBeUndefined();
   });
 
@@ -75,7 +83,6 @@ describe("存档编解码", () => {
       shopkeeper: { id: 7, name: "伙计", root: ["fire"], stars: {}, jobs: [] },
       activeLoans: [{ name: "小额", remaining: 30, periodsLeft: 2.7 }, { name: 3 }],
       regulars: [{ name: "王二", kindId: "mortal", wish: "stirfry", visits: 0 }, { name: "缺字段" }],
-      dailyGoal: { kind: "bad", label: "x" },
       tasks: { activeId: "nope", progress: 999, completed: ["assign_shopkeeper", "open_shop", "bad", "open_shop"] },
       lastGiftDate: "昨天",
     })!;
@@ -92,7 +99,6 @@ describe("存档编解码", () => {
     expect([s.shopkeeper.id, s.shopkeeper.name]).toEqual([0, "掌柜"]);
     expect(s.activeLoans).toEqual([{ name: "小额", remaining: 30, periodsLeft: 2 }]);
     expect(s.regulars).toEqual([{ name: "王二", kindId: "mortal", wish: "stirfry", visits: 1 }]);
-    expect(s.dailyGoal).toBeNull();
     expect(s.tasks.completed).toEqual(["assign_shopkeeper", "open_shop"]);
     expect(s.tasks.activeId).toBe("first_order");
     expect(s.tasks.progress).toBe(1);

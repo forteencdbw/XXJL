@@ -1,7 +1,7 @@
 // 每帧刷新的 HUD：状态栏文字、按钮状态、雅座进度条、见闻录与提示。
 import Phaser from "phaser";
 import { GAME } from "../config";
-import { DISHES, formatCountdown, getGoalStatus, getNextRepThreshold, getQueueStatus, getRepLevelInfo, getSessionDurationMs, getTotalBoothCount, isRarePatron } from "../logic";
+import { DISHES, formatCountdown, getNextRepThreshold, getQueueStatus, getRepLevelInfo, getTotalBoothCount, isRarePatron } from "../logic";
 import { boothLabel, cookProgress } from "../booth";
 import { CHRONICLE_MAX_LINES, COLOR_STAFF, SCREEN_W, XIAN_FONT } from "./constants";
 import type { BoothState } from "./types";
@@ -29,7 +29,7 @@ export class HudMethods {
       open: running,
       nextInMs:
         running && this.patronsSpawned < this.patronsTotal
-          ? this.sessionStartedAt + (this.arrivalTimes[this.patronsSpawned] ?? 0) - this.time.now
+          ? this.sessionStartedAt + (this.arrivalTimes[this.patronsSpawned] ?? 0) - Date.now()
           : null,
     });
     this.queueText.setText(queue.text);
@@ -48,24 +48,17 @@ export class HudMethods {
       this.sessionText.setText("已打烊");
       this.goalText.setText("");
     } else if (running) {
-      const remaining = Math.max(0, getSessionDurationMs() - (this.time.now - this.sessionStartedAt));
+      const remaining = Math.max(0, this.sessionEndsAt - Date.now());
       this.sessionText.setText(
-        `营业中 · 剩余 ${formatCountdown(remaining)} · 已服务 ${this.sessionServed}/${this.patronsTotal} · ${this.sessionRevenue}灵石`,
+        `营业中 · 剩 ${formatCountdown(remaining)} · 本局 ${this.sessionEstimate?.total ?? 0} 灵石`,
       );
-      if (this.sessionGoal) {
-        const goal = getGoalStatus(this.sessionGoal, this.sessionGoalProgress());
-        this.goalText.setText(goal.text);
-        this.goalText.setColor(goal.reached ? "#a8d8b0" : "#e0c060");
-      } else {
-        this.goalText.setText("");
-      }
+      this.goalText.setText("");
     } else if (this.session === "ended") {
-      this.sessionText.setText(`第 ${this.day} 日 · 营业结束 · 回主界面【营业】结算`);
+      this.sessionText.setText("已打烊 · 回主界面【营业】结算");
       this.goalText.setText(`本局收入 ${this.sessionRevenue} 灵石`);
       this.goalText.setColor("#ffd98a");
     } else {
-      const goal = this.currentDayGoal();
-      this.sessionText.setText(`第 ${this.day} 日 · 天气：${this.weather.name} · ${goal.label}`);
+      this.sessionText.setText(`第 ${this.day} 日 · 天气：${this.weather.name} · 未开业`);
       // 状态栏常驻回访提示：今天还没领利是就写「待领」，领过则显示连续天数
       const giftPending = this.lastGiftDate !== this.todayKey;
       this.goalText.setText(giftPending ? "今日利是待领" : this.giftStreak > 0 ? `开店 ${this.giftStreak} 天` : "");
@@ -104,20 +97,38 @@ export class HudMethods {
       visual.label.setText(showLabel ? boothLabel(booth, this.time.now, wishName, marker) : "");
     });
 
-    // 底部按钮按视图切换
-    this.businessHomeButton.setVisible(business);
-    this.cultivationButton.setVisible(business);
-    this.sessionSpeedupButton.setVisible(business && running && !this.settling);
+    // 营业视图四格：开张/营业中/结算 · 伙计 · 加速 · 返回
+    this.businessHomeButton.box.setVisible(business);
+    this.businessStaffButton.box.setVisible(business);
+    this.sessionSpeedupButton.box.setVisible(business);
+    this.businessOpenButton.box.setVisible(business);
     const speedupCost = GAME.speedup.session;
-    this.sessionSpeedupButton.setText(
-      this.isSpeedupConfirm("session") ? `确认加速 · 花 ${speedupCost} 仙玉` : `加速打烊 · ${speedupCost} 仙玉`,
+    this.sessionSpeedupButton.label.setText(
+      running
+        ? this.isSpeedupConfirm("session")
+          ? `确认加速\n${speedupCost} 仙玉`
+          : `加速\n${speedupCost} 仙玉`
+        : "加速",
     );
-    this.sessionSpeedupButton.setAlpha(this.jade < speedupCost ? 0.5 : 1);
+    const canSpeedup = running && !this.settling;
+    this.sessionSpeedupButton.box.setAlpha(canSpeedup && this.jade >= speedupCost ? 1 : 0.45);
+    if (this.sessionSpeedupButton.box.input) this.sessionSpeedupButton.box.input.enabled = canSpeedup;
+    this.businessOpenButton.label.setFontSize(running ? 18 : 20);
+    this.businessOpenButton.label.setText(
+      running
+        ? `营业中\n剩 ${formatCountdown(Math.max(0, this.sessionEndsAt - Date.now()))}`
+        : this.session === "ended"
+          ? "结算"
+          : "开张",
+    );
+    const canOpen = !running && !this.settling;
+    this.businessOpenButton.box.setAlpha(canOpen ? 1 : 0.55);
+    if (this.businessOpenButton.box.input) this.businessOpenButton.box.input.enabled = canOpen;
     this.cultivationPageButton.setVisible(cultivating);
     this.cultivationHomeButton.setVisible(cultivating);
     const disabledAlpha = this.settling ? 0.4 : 1;
-    this.businessHomeButton.setAlpha(disabledAlpha);
-    this.cultivationButton.setAlpha(disabledAlpha);
+    this.businessHomeButton.box.setAlpha(disabledAlpha);
+    this.businessStaffButton.box.setAlpha(disabledAlpha);
     this.rightFrame.setVisible(business);
     this.businessNightTint.setVisible(business && !this.settling);
     this.closedBackdrop.setVisible(cultivating);

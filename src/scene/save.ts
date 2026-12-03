@@ -2,11 +2,13 @@
 // 新档默认值与读档清洗在 src/save.ts（纯逻辑，有单测）。
 import { newSave, parseSave, SAVE_VERSION } from "../save";
 import type { SaveData, SessionSnapshot } from "../save";
+import { GAME } from "../config";
+import { spreadSchedule } from "../logic";
 import { SAVE_KEY } from "./constants";
 import type { TavernScene } from "./TavernScene";
 
 export class SaveMethods {
-  /** 只存经营进度与选择；营业中刷新等于放弃本局。 */
+  /** 只存经营进度与选择；营业中与待结算都存快照，关页不丢这一局（ADR-0026）。 */
   buildSaveData(this: TavernScene): SaveData {
     return {
       v: SAVE_VERSION,
@@ -35,24 +37,30 @@ export class SaveMethods {
       selectedDishIds: [...this.selectedDishIds],
       playerGender: this.playerGender,
       meta: this.meta,
-      dailyGoal: this.dailyGoal,
       regulars: this.regulars,
-      goalStreak: this.goalStreak,
       lastGiftDate: this.lastGiftDate,
       giftStreak: this.giftStreak,
       floorsBuilt: this.floorsBuilt,
-      session: this.session === "running" ? this.sessionSnapshot() : undefined,
+      // 营业中与待结算都落盘：关页不能丢掉这一局（ADR-0026）
+      session: this.session === "idle" ? undefined : this.sessionSnapshot(),
     };
   }
 
-  /** 营业中的存档快照：恢复后按提前打烊结算这一局，已结账的收入不丢。 */
+  /** 营业中的存档快照：开张时锁定的剧本与结束时刻。 */
   sessionSnapshot(this: TavernScene): SessionSnapshot {
     return {
       day: this.day,
-      goal: this.sessionGoal,
-      revenue: this.sessionRevenue,
+      startedAt: this.sessionStartedAt,
+      endsAt: this.sessionEndsAt,
+      revenue: this.sessionEstimate?.total ?? 0,
+      menu: this.menuAtOpen,
+      events: this.eventScript.map((s) => ({
+        atMs: s.atMs,
+        event: { ...s.event, weight: 1 },
+        ingredientId: s.ingredientId,
+      })),
+      eventsDone: this.eventsThisSession,
       served: this.sessionServed,
-      wishes: this.sessionWishes,
     };
   }
 
@@ -84,30 +92,41 @@ export class SaveMethods {
     this.selectedDishIds = new Set(data.selectedDishIds);
     this.playerGender = data.playerGender;
     this.meta = data.meta;
-    this.dailyGoal = data.dailyGoal;
     this.regulars = data.regulars;
-    this.goalStreak = data.goalStreak;
     this.lastGiftDate = data.lastGiftDate;
     this.giftStreak = data.giftStreak;
     this.floorsBuilt = data.floorsBuilt;
     this.restoreInterruptedSession(data.session);
   }
 
-  /** 上次关页时还在营业：恢复当天的收入与统计，标成已打烊，进营业视图即结算。 */
+  /** 上次关页时还在营业：按墙钟续上；已经过了打烊时刻就直接进入待结算（ADR-0026）。 */
   restoreInterruptedSession(this: TavernScene, s: SessionSnapshot | undefined) {
     if (!s || s.day !== this.day) return;
+    this.sessionStartedAt = s.startedAt;
+    this.sessionEndsAt = s.endsAt;
+    this.sessionDurationMs = Math.max(0, s.endsAt - s.startedAt);
     this.sessionRevenue = s.revenue;
+    this.sessionEstimate = { total: s.revenue, items: [] };
+    this.menuAtOpen = s.menu;
     this.sessionServed = s.served;
-    this.sessionWishes = s.wishes;
-    this.sessionGoal = s.goal;
-    this.session = "ended";
+    this.eventTimes = s.events.map((e) => e.atMs);
+    this.eventScript = s.events;
+    this.eventsThisSession = s.eventsDone;
+    this.session = Date.now() >= s.endsAt ? "ended" : "running";
     this.interruptedSession = true;
+    if (this.session === "running") {
+      // 表演重新排期，从回来这一刻接着演
+      const remaining = Math.max(0, s.endsAt - Date.now());
+      this.patronsTotal = Math.max(3, Math.round((remaining / 60_000) * GAME.session.patronsPerMinute));
+      this.patronsSpawned = 0;
+      this.arrivalTimes = spreadSchedule(this.patronsTotal, remaining);
+    }
   }
 
   /** 准备阶段与营业中都会落盘；营业中存的是进行时快照（刷新＝提前打烊）。待结算不落盘。 */
+  /** 准备阶段、营业中与待结算都落盘；待结算也存快照，关页不丢收益。 */
   save(this: TavernScene) {
     if (this.suppressSave) return;
-    if (this.session === "ended") return;
     this.writeSave(this.buildSaveData());
   }
 

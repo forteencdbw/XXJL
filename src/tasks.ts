@@ -5,6 +5,7 @@ import { GAME } from "./config";
 export type TaskActionKind =
   | "assign"
   | "start_session"
+  | "session_done"
   | "serve"
   | "open_gather"
   | "gather"

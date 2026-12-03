@@ -1,6 +1,6 @@
 // 二级页面：营造（雅座扩建、起楼、灶台、门幡）及其购买。
 import { playSfx } from "../../audio";
-import { DISHES, FLOOR_UNLOCKS, INGREDIENT_BY_ID, MAX_FLOORS, adjustIngredient, getDailyGoalOptions, getSignUpgradeCost, getStoveSpeedFactor, getStoveUpgradeCost, getTotalBoothCount, getUpgradeCost, pickRewardIngredient } from "../../logic";
+import { DISHES, FLOOR_UNLOCKS, INGREDIENT_BY_ID, MAX_FLOORS, adjustIngredient, getSignUpgradeCost, getStoveSpeedFactor, getStoveUpgradeCost, getTotalBoothCount, getUpgradeCost, pickRewardIngredient } from "../../logic";
 import type { TavernScene } from "../TavernScene";
 
 export class BuildOverlayMethods {
@@ -163,11 +163,7 @@ export class BuildOverlayMethods {
     const bonusText = Object.entries(bonus)
       .map(([id, n]) => `${INGREDIENT_BY_ID[id].name}×${n}`)
       .join("、");
-    // 准备阶段升级发生在开张前：保持玩家已选的目标类型，只更新数值
-    if (this.canManage()) {
-      const options = getDailyGoalOptions(this.day, this.level);
-      this.dailyGoal = options.find((o) => o.kind === this.dailyGoal?.kind) ?? options[0];
-    }
+    // 升级立刻生效；新解锁的菜自动加入菜单（份数在开张页再定）
     const unlocked = DISHES.find((d) => d.unlockLevel === this.level);
     if (unlocked) this.selectedDishIds.add(unlocked.id);
     this.save();

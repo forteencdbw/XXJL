@@ -2,9 +2,9 @@
 import Phaser from "phaser";
 import { playSfx } from "../audio";
 import { GAME } from "../config";
-import { DISHES, getCookQuality, getEffectiveStars, getStaffDuration, getStoveSpeedFactor, getWalkSpeed, hasRecipe, isRarePatron, consumeRecipe } from "../logic";
+import { DISHES, getCookQuality, getEffectiveStars, getStaffDuration, getStoveSpeedFactor, getWalkSpeed, isRarePatron } from "../logic";
 import type { Employee, PatronKind } from "../logic";
-import { finishCooking, finishSeating, finishServing, leaveUnserved, nextBoothToCook, nextBoothToServe, seatPatron, startCooking, startServing } from "../booth";
+import { finishCooking, finishSeating, finishServing, nextBoothToCook, nextBoothToServe, seatPatron, startCooking, startServing } from "../booth";
 import { ACTOR_Y, COOK_FLOOR_MS, COOK_SPOT, COOK_TAVERN_SHRINK_PER_LEVEL_MS, DOOR_X, FLOOR_Y } from "./constants";
 import type { Booth, StaffRuntime } from "./types";
 import type { TavernScene } from "./TavernScene";
@@ -150,7 +150,7 @@ export class ProductionMethods {
     });
   }
 
-  /** 烹饪：先接等得最久的一桌；优先做客人想吃且在菜单上、食材齐备的菜，否则按菜单轮转。返回是否起锅。 */
+  /** 烹饪：先接等得最久的一桌；优先做客人想吃且在菜单上的菜，否则按菜单轮转。返回是否起锅。 */
   startCook(this: TavernScene, e: Employee): boolean {
     const rt = this.staffRt.get(e.id);
     if (this.settling || !rt || rt.task || this.isAway(e.id)) return false;
@@ -159,18 +159,8 @@ export class ProductionMethods {
     const index = nextBoothToCook(this.booths);
     if (index === -1) return false;
     const booth = this.booths[index];
-    const cookable = menu.filter((dish) => hasRecipe(this.inventory, dish.recipe));
-    if (cookable.length === 0) {
-      const who = leaveUnserved(booth);
-      this.stockLost += 1;
-      const guest = who?.kind?.name ?? "食客";
-      this.walkPatronOut(booth, who?.kind ?? null, true);
-      this.sessionLost += 1;
-      this.pendingRepLoss += 1;
-      this.log(`食材不足，${guest}没吃上菜便离开了`);
-      this.showHint("食材不足，客人走了——去主界面【采集】补些食材");
-      return false;
-    }
+    // 食材已在开张时按份数扣过，这里只演做菜，不再扣料或拦截（ADR-0026）
+    const cookable = menu;
 
     const wished = cookable.find((dish) => dish.id === booth.patronWish);
     const chosen = wished ?? cookable[this.dishCursor++ % cookable.length];
@@ -182,8 +172,7 @@ export class ProductionMethods {
       this.level,
       getStoveSpeedFactor(this.stoveLevel),
     );
-    this.inventory = consumeRecipe(this.inventory, chosen.recipe);
-    // 神识决定这道菜的成色，直接体现在售价上
+    // 神识决定这道菜的成色，只用于表演时的售价飘字
     const quality = getCookQuality(getEffectiveStars(e, "cook"));
     startCooking(booth, { dish: chosen, cookId: e.id, quality, now: this.time.now, duration });
     rt.task = { kind: "cook", boothIndex: index, startedAt: this.time.now, duration };

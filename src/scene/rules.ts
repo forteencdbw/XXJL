@@ -1,18 +1,12 @@
 // 经营规则的场景侧换算：价格、天气、开市利是、菜单；境界只读（修为子系统占位）。
-import { DISHES, getDailyGift, getDailyGoal, getDailySpecial, getDailyWeather, getFloorPriceMultiplier, getGiftStreak, getPostCapPriceBonus, getSpecialPrice, getWishPrice, localDateKey, pickRewardIngredient, adjustIngredient, INGREDIENT_BY_ID } from "../logic";
-import type { DailyGoal, Dish } from "../logic";
-import type { Booth } from "./types";
+import { DISHES, getDailyGift, getDailySpecial, getDailyWeather, getGiftStreak, getSpecialPrice, localDateKey, pickRewardIngredient, adjustIngredient, INGREDIENT_BY_ID } from "../logic";
+import type { Dish } from "../logic";
 import type { TavernScene } from "./TavernScene";
 
 export class RuleMethods {
   // ===== 修行 =====
   realmIndex(this: TavernScene): number {
     return this.shopkeeper.cult.realm;
-  }
-
-  currentDayGoal(this: TavernScene): DailyGoal {
-    if (!this.dailyGoal) this.dailyGoal = getDailyGoal(this.day, this.level);
-    return this.dailyGoal;
   }
 
   currentDailySpecial(this: TavernScene): string | null {
@@ -26,21 +20,6 @@ export class RuleMethods {
 
   dishPrice(this: TavernScene, dish: Dish): number {
     return getSpecialPrice(this.baseDishPrice(dish), this.currentDailySpecial() === dish.id);
-  }
-
-  /** 一桌离店时的成交价：菜品价 × 身份 × 楼层 × 口味 × 烹饪质量。 */
-  boothPrice(this: TavernScene, booth: Booth, dish: Dish): number {
-    const matched = booth.patronWish === dish.id;
-    const hasWish = booth.patronWish !== null;
-    const base = Math.round(
-      this.dishPrice(dish) *
-        (booth.patronKind?.priceFactor ?? 1) *
-        getFloorPriceMultiplier(booth.floor) *
-        getPostCapPriceBonus(this.level),
-    );
-    return Math.round(
-      getWishPrice(base, matched, hasWish) * booth.cookQuality,
-    );
   }
 
   /** 跨过零点后换天气；同一本机日期内保持不变。 */

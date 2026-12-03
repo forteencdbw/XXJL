@@ -2,7 +2,7 @@
 import Phaser from "phaser";
 import { playSfx } from "../audio";
 import { stageName } from "../cultivation";
-import { formatCountdown, GATHER_COOLDOWN_MS, getSessionDurationMs } from "../logic";
+import { formatCountdown, GATHER_COOLDOWN_MS } from "../logic";
 import { XIAN_FONT } from "./constants";
 import type { TavernScene } from "./TavernScene";
 
@@ -192,32 +192,23 @@ export class HomeMethods {
       .setDepth(31);
   }
 
-  /** 主界面【营业】卡：未开业进菜单，营业中回到店内，已打烊进结算。 */
+  /** 主界面【营业】牌：直接进店内，开张与结算都在店内完成（ADR-0026）。 */
   onHomeOpen(this: TavernScene) {
-    if (this.session === "idle") {
-      if (this.businessCount() === 0) {
-        this.showHint("还没有人当班，先去【指派】安排");
-        this.buildAssignmentOverlay();
-        return;
-      }
-      this.openMenu();
-      return;
-    }
     this.enterBusinessView();
   }
 
   /** 卡片上的状态文字每帧刷新。 */
   refreshHomeCards(this: TavernScene) {
     if (this.session === "running") {
-      const remaining = Math.max(0, getSessionDurationMs() - (this.time.now - this.sessionStartedAt));
+      const remaining = Math.max(0, this.sessionEndsAt - Date.now());
       this.homeOpenSub.setText(`营业中 · 剩 ${formatCountdown(remaining)}`);
       this.homeOpenSub.setColor("#a8d8b0");
     } else if (this.session === "ended") {
-      this.homeOpenSub.setText("已打烊 · 点击结算");
+      this.homeOpenSub.setText("已打烊 · 点开结算");
       this.homeOpenSub.setColor("#ffd98a");
     } else {
       const none = this.businessCount() === 0;
-      this.homeOpenSub.setText(none ? "未指派 · 去安排" : `第 ${this.day} 日 · 开业`);
+      this.homeOpenSub.setText(none ? "未指派 · 进店安排" : `第 ${this.day} 日 · 进店`);
       this.homeOpenSub.setColor(none ? "#ff9a8a" : "#c8b8a0");
     }
     this.homeCultivationSub.setText(`掌柜 ${stageName(this.shopkeeper.cult)}`);

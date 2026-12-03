@@ -13,34 +13,51 @@ import {
   sanitizeEmployees,
   startingStock,
 } from "./logic";
-import type { DailyGoal, Employee, GatherAssignment, IngredientStock, MetaStats, RootElement } from "./logic";
+import type { Employee, GatherAssignment, IngredientStock, MenuPortion, MetaStats, RootElement } from "./logic";
 import { PILL_NAMES } from "./cultivation";
 import { newTaskState, sanitizeTaskState } from "./tasks";
 import type { TaskState } from "./tasks";
 
-export const SAVE_VERSION = 7;
-
-function sanitizeGoal(raw: unknown): DailyGoal | null {
-  const g = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : null;
-  if (!g || (g.kind !== "revenue" && g.kind !== "wish") || typeof g.label !== "string" || !g.label) return null;
-  return {
-    kind: g.kind,
-    label: g.label,
-    target: Math.max(1, Math.floor(Number.isFinite(g.target) ? Number(g.target) : 1)),
-    rewardCoins: Math.max(0, Math.floor(Number(g.rewardCoins) || 0)),
-  };
-}
+export const SAVE_VERSION = 8;
 
 function sanitizeSession(raw: unknown): SessionSnapshot | undefined {
   const s = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : null;
   if (!s) return undefined;
   const n = (v: unknown) => Math.max(0, Math.floor(Number.isFinite(v) ? Number(v) : 0));
+  const startedAt = n(s.startedAt);
+  const endsAt = n(s.endsAt);
+  if (endsAt <= startedAt) return undefined;
+  const menu: MenuPortion[] = (Array.isArray(s.menu) ? s.menu : [])
+    .map((m) => (m && typeof m === "object" ? (m as Record<string, unknown>) : null))
+    .filter((m): m is Record<string, unknown> => !!m && typeof m.dishId === "string" && Number.isFinite(m.portions))
+    .map((m) => ({ dishId: m.dishId as string, portions: n(m.portions) }));
+  const events: ScriptedEventSnapshot[] = (Array.isArray(s.events) ? s.events : [])
+    .map((e) => (e && typeof e === "object" ? (e as Record<string, unknown>) : null))
+    .filter((e): e is Record<string, unknown> => !!e && Number.isFinite(e.atMs) && !!e.event && typeof e.event === "object")
+    .map((e) => {
+      const ev = e.event as Record<string, unknown>;
+      return {
+        atMs: n(e.atMs),
+        event: {
+          id: typeof ev.id === "string" ? ev.id : "",
+          text: typeof ev.text === "string" ? ev.text : "",
+          kind: ev.kind === "bad" ? ("bad" as const) : ("good" as const),
+          coins: Math.trunc(Number(ev.coins) || 0),
+          ingredients: Math.trunc(Number(ev.ingredients) || 0),
+          weight: 1,
+        },
+        ingredientId: typeof e.ingredientId === "string" ? e.ingredientId : null,
+      };
+    });
   return {
     day: Math.max(1, n(s.day)),
-    goal: sanitizeGoal(s.goal),
+    startedAt,
+    endsAt,
     revenue: n(s.revenue),
+    menu,
+    events,
+    eventsDone: n(s.eventsDone),
     served: n(s.served),
-    wishes: n(s.wishes),
   };
 }
 
@@ -51,13 +68,27 @@ export interface RegularGuest {
   visits: number;
 }
 
-/** 营业中的进行时：天数与当日目标就跟着这一局走，恢复后照常结算。 */
+/** 开张时预生成的一个随机事件（存档里的最小形状）。 */
+export interface ScriptedEventSnapshot {
+  atMs: number;
+  event: { id: string; text: string; kind: "good" | "bad"; coins: number; ingredients: number; weight: number };
+  ingredientId: string | null;
+}
+
+/** 营业中的进行时：开张时锁定的剧本（ADR-0026），恢复后按墙钟续上或直接结算。 */
 export interface SessionSnapshot {
   day: number;
-  goal: DailyGoal | null;
+  /** 开张与打烊的现实时间戳（毫秒） */
+  startedAt: number;
+  endsAt: number;
+  /** 开张时锁定的预计收益 */
   revenue: number;
+  menu: MenuPortion[];
+  /** 预生成的事件与已播出的数量，避免读档后重复结算 */
+  events: ScriptedEventSnapshot[];
+  eventsDone: number;
+  /** 已演完的食客数，账簿与成就用 */
   served: number;
-  wishes: number;
 }
 
 export interface SaveData {
@@ -98,10 +129,7 @@ export interface SaveData {
   playerGender: "male" | "female";
   meta: MetaStats;
   regulars: RegularGuest[];
-  /** 当日目标快照：读档后不能因等级变化换目标，否则同一目标会显示两个数。 */
-  dailyGoal: DailyGoal | null;
-  goalStreak: number;
-  /** 营业中的快照：刷新/关页后按"提前打烊"结算这一天（ADR-0020）。只在营业中写入。 */
+  /** 营业中的快照：开张时锁定的剧本与结束时刻。只在营业中或待结算时写入。 */
   session?: SessionSnapshot;
   /** 最近一次领开市利是的本机日期（YYYY-MM-DD）与连续天数。 */
   lastGiftDate?: string;
@@ -152,8 +180,6 @@ export function newSave(carry: SaveCarry = {}): SaveData {
     playerGender: carry.playerGender ?? "male",
     meta: carry.meta ?? { ...EMPTY_META, topDays: [] },
     regulars: [],
-    dailyGoal: null,
-    goalStreak: 0,
     lastGiftDate: carry.lastGiftDate,
     giftStreak: carry.giftStreak ?? 0,
     floorsBuilt: 0,
@@ -219,7 +245,6 @@ export function parseSave(raw: unknown): SaveData | null {
       };
     }
   }
-  const goal = sanitizeGoal(data.dailyGoal);
   const session = sanitizeSession(data.session);
   const meta = rec(data.meta);
   const metaStats: MetaStats = meta
@@ -229,7 +254,6 @@ export function parseSave(raw: unknown): SaveData | null {
         revenue: count(meta.revenue),
         bestRevenue: count(meta.bestRevenue),
         bestServed: count(meta.bestServed),
-        goalsMet: count(meta.goalsMet),
         peakRealm: count(meta.peakRealm),
         topDays: arr(meta.topDays)
           .map(rec)
@@ -293,9 +317,7 @@ export function parseSave(raw: unknown): SaveData | null {
       )
       .slice(0, 6)
       .map((r) => ({ name: r.name, kindId: r.kindId, wish: r.wish, visits: Math.max(1, count(r.visits)) })),
-    dailyGoal: goal,
     session,
-    goalStreak: count(data.goalStreak),
     lastGiftDate:
       typeof data.lastGiftDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(data.lastGiftDate)
         ? data.lastGiftDate
