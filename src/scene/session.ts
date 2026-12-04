@@ -550,7 +550,7 @@ export class SessionMethods {
         stock = adjustIngredient(stock, s.ingredientId, s.guest.ingredients);
       }
       const parts: string[] = [];
-      if (s.guest.coins !== 0) parts.push(`灵石 +${s.guest.coins}`);
+      if (s.guest.coins !== 0) parts.push(`+${s.guest.coins} 灵石`);
       if (s.guest.ingredients !== 0 && s.ingredientId) {
         parts.push(`${INGREDIENT_BY_ID[s.ingredientId].name} +${s.guest.ingredients}`);
       }
@@ -575,7 +575,7 @@ export class SessionMethods {
         stock = adjustIngredient(stock, ingredientId, event.ingredients);
       }
       const parts: string[] = [];
-      if (event.coins !== 0) parts.push(`灵石 ${event.coins > 0 ? "+" : ""}${event.coins}`);
+      if (event.coins !== 0) parts.push(`${event.coins > 0 ? "+" : ""}${event.coins} 灵石`);
       if (event.ingredients !== 0 && ingredientId) {
         parts.push(`${INGREDIENT_BY_ID[ingredientId].name} ${event.ingredients > 0 ? "+" : ""}${event.ingredients}`);
       }

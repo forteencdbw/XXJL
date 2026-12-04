@@ -3,6 +3,7 @@ import Phaser from "phaser";
 import { createBooth } from "../booth";
 import { FLOOR_UNLOCKS, MAX_FLOORS, getFloorBoothCount } from "../logic";
 import { COLOR_PLAYER, floorBaseY, TABLE_MARKS, TABLE_X_MAX, TABLE_X_MIN, XIAN_FONT } from "./constants";
+import { StoneText } from "./stoneText";
 import type { BoothVisual } from "./types";
 import type { TavernScene } from "./TavernScene";
 
@@ -17,16 +18,22 @@ export class FloorMethods {
         .setOrigin(0, 0)
         .setDepth(6.5)
         .setVisible(false);
-      const label = this.add
-        .text(35, (top + bottom) / 2, "", {
+      const label = new StoneText(
+        this,
+        35,
+        (top + bottom) / 2,
+        "",
+        {
           fontSize: "22px",
           color: "#8a7a62",
           fontFamily: XIAN_FONT,
           align: "center",
           padding: { x: 14, y: 8 },
           backgroundColor: "rgba(13,10,8,0.9)",
-        })
-        .setOrigin(0.5)
+        },
+        0.5,
+        0.5,
+      )
         .setDepth(6.6)
         .setVisible(false);
       this.floorLocks.push({ bg, label });

@@ -6,6 +6,7 @@ import { getEffectiveStars, getExpToNext, getHireCost, getRootBonus, getRootName
 import type { Employee, Stat } from "../../logic";
 import { Character } from "../Character";
 import { SCREEN_W } from "../constants";
+import { hasCoinToken, StoneText } from "../stoneText";
 
 /** 头像下的小字：灵根档位。 */
 const ROOT_TIER = ["", "天灵根", "双灵根", "三灵根", "四灵根", "五行杂灵根"];
@@ -33,25 +34,42 @@ export class StaffOverlayMethods {
     onTap: () => void,
     color = "#ffffff",
   ) {
+    const onTapHandler = () => {
+      playSfx("click");
+      onTap();
+    };
+    if (hasCoinToken(label)) {
+      layer.add(
+        new StoneText(this, x, y, label, {
+          fontSize: "18px",
+          color,
+          backgroundColor: bg,
+          padding: { x: 10, y: 6 },
+        })
+          .makeInteractive()
+          .on("pointerup", onTapHandler),
+      );
+      return;
+    }
     layer.add(
       this.add
         .text(x, y, label, { fontSize: "18px", color, backgroundColor: bg, padding: { x: 10, y: 6 } })
         .setInteractive({ useHandCursor: true })
-        .on("pointerup", () => {
-          playSfx("click");
-          onTap();
-        }),
+        .on("pointerup", onTapHandler),
     );
   }
 
   staffOverlayLayer(this: TavernScene, title: string): Phaser.GameObjects.Container {
     const layer = this.openSubsystemPage(title);
     if (this.staffNotice) {
+      const style: Phaser.Types.GameObjects.Text.TextStyle = {
+        fontSize: "16px",
+        color: this.staffNoticeGood ? "#9fe870" : "#ff9a8a",
+      };
       layer.add(
-        this.add.text(40, 154, this.staffNotice, {
-          fontSize: "16px",
-          color: this.staffNoticeGood ? "#9fe870" : "#ff9a8a",
-        }),
+        hasCoinToken(this.staffNotice)
+          ? new StoneText(this, 40, 154, this.staffNotice, style)
+          : this.add.text(40, 154, this.staffNotice, style),
       );
     }
     if (!this.canManage()) {
@@ -118,7 +136,12 @@ export class StaffOverlayMethods {
           color: away ? "#ffd98a" : e.assignment === "business" ? (order.length ? "#b8d8c8" : "#ff9a8a") : "#9aa8b8",
         }),
       );
-      layer.add(this.add.text(56, y + 78, keeper ? "不领工资 · 不能辞退" : `日薪 ${getStaffWage(e)} 灵石`, { fontSize: "15px", color: "#bbbbbb" }));
+      layer.add(
+        new StoneText(this, 56, y + 78, keeper ? "不领工资 · 不能辞退" : `日薪 ${getStaffWage(e)} 灵石`, {
+          fontSize: "15px",
+          color: "#bbbbbb",
+        }),
+      );
       if (e.statPoints > 0) {
         layer.add(
           this.add
@@ -143,7 +166,7 @@ export class StaffOverlayMethods {
       this.buildStaffOverlay();
     });
     layer.add(
-      this.add.text(40, 108, `${getRootName(e.root)} · ${keeper ? "不领工资 · 不能辞退" : `日薪 ${getStaffWage(e)} 灵石`}`, {
+      new StoneText(this, 40, 108, `${getRootName(e.root)} · ${keeper ? "不领工资 · 不能辞退" : `日薪 ${getStaffWage(e)} 灵石`}`, {
         fontSize: "18px",
         color: "#d9b45a",
       }),
@@ -383,12 +406,18 @@ export class StaffOverlayMethods {
       const cost = getHireCost(c);
       layer.add(this.add.rectangle(320, 650, 360, 150, 0x1e2636).setOrigin(0, 0).setStrokeStyle(1, 0x3a4660));
       layer.add(
-        this.add.text(340, 664, `总 ${getTotalStars(c)} 星 · 日薪 ${getStaffWage(c)} 灵石
-雇佣费 ${cost} 灵石`, {
-          fontSize: "16px",
-          color: "#bbbbbb",
-          lineSpacing: 6,
-        }),
+        new StoneText(
+          this,
+          340,
+          664,
+          `总 ${getTotalStars(c)} 星 · 日薪 ${getStaffWage(c)} 灵石
+雇佣费 ${cost} 灵石`,
+          {
+            fontSize: "16px",
+            color: "#bbbbbb",
+            lineSpacing: 6,
+          },
+        ),
       );
       this.addChip(layer, 340, 740, full || this.coins < cost || !editable ? "雇佣" : `雇佣 ${cost} 灵石`, full || this.coins < cost || !editable ? "#3a3a3a" : "#3a5a3a", () => {
         this.hireStaff(c);

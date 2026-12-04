@@ -3,6 +3,7 @@ import { playSfx } from "../../audio";
 import { HEAL_PILL, MERIDIAN_PILL, PILL_NAMES, PILL_PRICES, breakthroughPill } from "../../cultivation";
 import { LOANS, LOAN_PERIODS } from "../../logic";
 import type { LoanDef } from "../../logic";
+import { StoneText } from "../stoneText";
 import type { TavernScene } from "../TavernScene";
 
 export class BankOverlayMethods {
@@ -23,7 +24,7 @@ export class BankOverlayMethods {
       const dayLocked = this.day < def.minDay;
       const locked = levelLocked || dayLocked;
       layer.add(
-        this.add.text(50, y, `${def.name} · 借 ${def.principal} 灵石`, {
+        new StoneText(this, 50, y, `${def.name} · 借 ${def.principal} 灵石`, {
           fontSize: "22px",
           color: borrowed ? "#666666" : "#7fe8dd",
         }),
@@ -72,7 +73,7 @@ export class BankOverlayMethods {
     pills.forEach((id, i) => {
       const y = top + 44 + i * 56;
       layer.add(
-        this.add.text(50, y + 6, `${PILL_NAMES[id]} · ${PILL_PRICES[id]} 灵石（有 ${this.pills[id] ?? 0}）`, {
+        new StoneText(this, 50, y + 6, `${PILL_NAMES[id]} · ${PILL_PRICES[id]} 灵石（有 ${this.pills[id] ?? 0}）`, {
           fontSize: "18px",
           color: "#dddddd",
         }),

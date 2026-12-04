@@ -4,6 +4,7 @@ import { REALMS } from "../../cultivation";
 import { parseSave } from "../../save";
 import { CODE_PREFIX, decodeSaveCode, encodeSaveCode } from "../../savecode";
 import { SAVE_KEY } from "../constants";
+import { StoneText } from "../stoneText";
 import type { TavernScene } from "../TavernScene";
 
 export class InfoOverlayMethods {
@@ -73,7 +74,7 @@ export class InfoOverlayMethods {
       `掌柜最高境界 ${realmName}`,
     ];
     stats.forEach((line, i) => {
-      layer.add(this.add.text(40, 126 + i * 30, line, { fontSize: "18px", color: "#dddddd" }));
+      layer.add(new StoneText(this, 40, 126 + i * 30, line, { fontSize: "18px", color: "#dddddd" }));
     });
     layer.add(this.add.text(400, 126, "本机单日榜", { fontSize: "18px", color: "#ffd98a" }));
     if (this.meta.topDays.length === 0) {
@@ -81,7 +82,7 @@ export class InfoOverlayMethods {
     } else {
       this.meta.topDays.forEach((record, i) => {
         layer.add(
-          this.add.text(400, 158 + i * 26, `${i + 1}. 第${record.day}日 · Lv${record.level} · ${record.revenue} 灵石`, {
+          new StoneText(this, 400, 158 + i * 26, `${i + 1}. 第${record.day}日 · Lv${record.level} · ${record.revenue} 灵石`, {
             fontSize: "14px",
             color: i === 0 ? "#ffd98a" : "#bbbbbb",
           }),
@@ -103,7 +104,7 @@ export class InfoOverlayMethods {
         }),
       );
       layer.add(
-        this.add.text(236, y + 1, item.desc, {
+        new StoneText(this, 236, y + 1, item.desc, {
           fontSize: "14px",
           color: item.unlocked ? "#bbbbbb" : "#666666",
         }),

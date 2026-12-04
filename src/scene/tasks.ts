@@ -6,6 +6,7 @@ import { PILL_NAMES } from "../cultivation";
 import { TASK_BY_ID, TASKS, activeTask, advanceTask, claimTask, isTaskReady, syncTaskState } from "../tasks";
 import type { TaskActionKind, TaskReward, TaskStateKind } from "../tasks";
 import { XIAN_FONT } from "./constants";
+import { StoneText } from "./stoneText";
 import type { TavernScene } from "./TavernScene";
 
 export class TaskMethods {
@@ -145,7 +146,7 @@ export class TaskMethods {
         .setOrigin(0, 0),
     );
     layer.add(
-      this.add.text(64, 370, `奖励：${this.taskRewardText(task.reward)}`, { fontSize: "18px", color: "#ffd98a" }),
+      new StoneText(this, 64, 370, `奖励：${this.taskRewardText(task.reward)}`, { fontSize: "18px", color: "#ffd98a" }),
     );
     const claim = this.add.text(64, 420, ready ? "领取奖励" : "进行中", {
       fontSize: "22px",
@@ -172,9 +173,7 @@ export class TaskMethods {
       const rowY = y + 34 + i * 44;
       layer.add(this.add.text(56, rowY, `✓ ${task.title}`, { fontSize: "17px", color: "#b8d8c8" }));
       layer.add(
-        this.add
-          .text(664, rowY + 2, this.taskRewardText(task.reward), { fontSize: "14px", color: "#8a8a8a" })
-          .setOrigin(1, 0),
+        new StoneText(this, 664, rowY + 2, this.taskRewardText(task.reward), { fontSize: "14px", color: "#8a8a8a" }, 1, 0),
       );
     });
   }

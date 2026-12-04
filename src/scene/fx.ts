@@ -3,6 +3,7 @@ import Phaser from "phaser";
 import { isFestivalDay } from "../logic";
 import { Character } from "./Character";
 import { SCREEN_W, XIAN_FONT } from "./constants";
+import { hasCoinToken, STONE_ICON_KEY, StoneText } from "./stoneText";
 import type { TavernScene } from "./TavernScene";
 
 export class FxMethods {
@@ -279,20 +280,7 @@ export class FxMethods {
 
     const container = this.add.container(sx, sy).setScrollFactor(0).setDepth(40);
     const glow = this.add.circle(0, 0, 16, 0x7fe8dd, 0.35);
-    const stone = this.add.graphics();
-    const shape = [
-      new Phaser.Geom.Point(0, -13),
-      new Phaser.Geom.Point(11, -4),
-      new Phaser.Geom.Point(8, 11),
-      new Phaser.Geom.Point(-8, 11),
-      new Phaser.Geom.Point(-11, -4),
-    ];
-    stone.fillStyle(0x7fe8dd, 1);
-    stone.fillPoints(shape, true);
-    stone.lineStyle(2, 0xffffff, 0.9);
-    stone.strokePoints(shape, true);
-    stone.fillStyle(0xffffff, 0.55);
-    stone.fillTriangle(-6, -3, 3, -5, -1, 7);
+    const stone = this.add.image(0, 0, STONE_ICON_KEY).setDisplaySize(26, 26);
     const text = this.add.text(17, -10, `+${amount}`, {
       fontSize: "20px",
       color: "#a8f5e8",
@@ -320,19 +308,22 @@ export class FxMethods {
 
   showEventToast(this: TavernScene, message: string, good: boolean) {
     if (this.focusing) return;
-    const toast = this.add
-      .text(SCREEN_W / 2, 600, message, {
-        fontSize: "19px",
-        color: good ? "#ffe6c8" : "#ff9a8a",
-        backgroundColor: "rgba(30,22,15,0.94)",
-        padding: { x: 16, y: 10 },
-        align: "center",
-        wordWrap: { width: 600 },
-      })
-      .setOrigin(0.5)
-      .setScrollFactor(0)
-      .setDepth(45)
-      .setAlpha(0);
+    const style: Phaser.Types.GameObjects.Text.TextStyle = {
+      fontSize: "19px",
+      color: good ? "#ffe6c8" : "#ff9a8a",
+      backgroundColor: "rgba(30,22,15,0.94)",
+      padding: { x: 16, y: 10 },
+      align: "center",
+      wordWrap: { width: 600 },
+    };
+    const toast = hasCoinToken(message)
+      ? new StoneText(this, SCREEN_W / 2, 600, message, style, 0.5, 0.5).setScrollFactor(0).setDepth(45).setAlpha(0)
+      : this.add
+          .text(SCREEN_W / 2, 600, message, style)
+          .setOrigin(0.5)
+          .setScrollFactor(0)
+          .setDepth(45)
+          .setAlpha(0);
     this.eventToast?.destroy();
     this.eventToast = toast;
     this.tweens.add({

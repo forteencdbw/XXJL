@@ -38,6 +38,7 @@ import { InfoOverlayMethods } from "./overlays/info";
 import { GatheringOverlayMethods } from "./overlays/gathering";
 import { WarehouseOverlayMethods } from "./overlays/warehouse";
 import { TaskMethods } from "./tasks";
+import type { StoneText } from "./stoneText";
 
 export class TavernScene extends Phaser.Scene {
   coins = STARTING_COINS;
@@ -70,7 +71,7 @@ export class TavernScene extends Phaser.Scene {
   activeFloor = 0;
   interiorPixelImage!: Phaser.GameObjects.Image;
   /** 未建成楼层的压暗块与「未起」说明（ADR-0027）。 */
-  floorLocks: { bg: Phaser.GameObjects.Rectangle; label: Phaser.GameObjects.Text }[] = [];
+  floorLocks: { bg: Phaser.GameObjects.Rectangle; label: StoneText }[] = [];
   stoveLevel = 0;
   signLevel = 0;
   booths: Booth[] = [];
@@ -181,16 +182,16 @@ export class TavernScene extends Phaser.Scene {
   cultivationNote!: Phaser.GameObjects.Text;
   playerGender: "male" | "female" = "male";
 
-  coinsText!: Phaser.GameObjects.Text;
+  coinsText!: StoneText;
   jadeText!: Phaser.GameObjects.Text;
   levelText!: Phaser.GameObjects.Text;
-  goalText!: Phaser.GameObjects.Text;
+  goalText!: StoneText;
   queueText!: Phaser.GameObjects.Text;
-  sessionText!: Phaser.GameObjects.Text;
+  sessionText!: StoneText;
   reputationText!: Phaser.GameObjects.Text;
   reputationBarBg!: Phaser.GameObjects.Rectangle;
   reputationBar!: Phaser.GameObjects.Rectangle;
-  chronicleText!: Phaser.GameObjects.Text;
+  chronicleText!: StoneText;
   weatherBadge!: Phaser.GameObjects.Text;
   clockText!: Phaser.GameObjects.Text;
   boothVisuals: BoothVisual[] = [];
@@ -272,8 +273,8 @@ export class TavernScene extends Phaser.Scene {
   focusTable?: Phaser.GameObjects.Graphics;
   focusName?: Phaser.GameObjects.Text;
   focusRole?: Phaser.GameObjects.Text;
-  eventToast?: Phaser.GameObjects.Text;
-  hintToast?: Phaser.GameObjects.Text;
+  eventToast?: Phaser.GameObjects.Text | StoneText;
+  hintToast?: Phaser.GameObjects.Text | StoneText;
   focusing = false;
   celebrating = false;
   celebrationTimer?: Phaser.Time.TimerEvent;
@@ -299,6 +300,7 @@ export class TavernScene extends Phaser.Scene {
     });
     const hadSave = this.loadSave();
     this.ensureGlowTexture();
+    this.ensureStoneTexture();
     this.ensurePaperTextures();
     this.ensureDishTexture();
     this.ensureInkTitleTexture();

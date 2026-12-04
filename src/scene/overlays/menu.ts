@@ -13,6 +13,7 @@ import {
   totalIngredients,
 } from "../../logic";
 import { SCREEN_H, SCREEN_W, XIAN_FONT } from "../constants";
+import { StoneText } from "../stoneText";
 import type { TavernScene } from "../TavernScene";
 
 export class MenuOverlayMethods {
@@ -42,7 +43,8 @@ export class MenuOverlayMethods {
     const booking = this.regulars.find((r) => unlocked.includes(r.wish));
     const bookingDish = booking ? DISHES.find((d) => d.id === booking.wish)?.name : undefined;
     layer.add(
-      this.add.text(
+      new StoneText(
+        this,
         40,
         108,
         booking && bookingDish
@@ -97,7 +99,7 @@ export class MenuOverlayMethods {
       const fans = getDishFans(dish.id);
       const recipeText = dish.recipe.map((id) => `${INGREDIENT_BY_ID[id].name} ${this.inventory[id] ?? 0}`).join(" / ");
       layer.add(
-        this.add.text(60, y + 46, `${this.dishPrice(dish)} 灵石 · ${(dish.cookMs / 1000).toFixed(1)}s · 需 ${recipeText}`, {
+        new StoneText(this, 60, y + 46, `${this.dishPrice(dish)} 灵石 · ${(dish.cookMs / 1000).toFixed(1)}s · 需 ${recipeText}`, {
           fontSize: "16px",
           color: max > 0 ? "#cccccc" : "#ff9a8a",
         }),
@@ -148,7 +150,8 @@ export class MenuOverlayMethods {
     const portions = menu.reduce((sum, m) => sum + m.portions, 0);
     const canStart = menu.length > 0;
     layer.add(
-      this.add.text(
+      new StoneText(
+        this,
         40,
         1030,
         canStart

@@ -1,5 +1,6 @@
 // 程序生成贴图：光晕、纸纹、菜品、水墨标题/内景/打烊画、采集点山水。
 import Phaser from "phaser";
+import { STONE_ICON_KEY } from "./stoneText";
 import type { TavernScene } from "./TavernScene";
 
 type Ctx = CanvasRenderingContext2D;
@@ -280,6 +281,40 @@ export class TextureMethods {
     grad.addColorStop(1, "rgba(255,255,255,0)");
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, 256, 256);
+    tex.refresh();
+  }
+
+  /** 灵石图标：程序生成的青色五边形宝石，与飞字、favicon 同一造型。以后换正式图只改这里。 */
+  ensureStoneTexture(this: TavernScene) {
+    if (this.textures.exists(STONE_ICON_KEY)) return;
+    const size = 64;
+    const tex = this.textures.createCanvas(STONE_ICON_KEY, size, size);
+    if (!tex) return;
+    const c = tex.getContext();
+    // 原图形以 26px 见方为中心，这里等比放大到 64px 画布
+    const s = 2.4;
+    const pts: Pt[] = [
+      [32, 32 - 13 * s],
+      [32 + 11 * s, 32 - 4 * s],
+      [32 + 8 * s, 32 + 11 * s],
+      [32 - 8 * s, 32 + 11 * s],
+      [32 - 11 * s, 32 - 4 * s],
+    ];
+    c.beginPath();
+    pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
+    c.closePath();
+    c.fillStyle = "#7fe8dd";
+    c.fill();
+    c.lineWidth = 4;
+    c.strokeStyle = "#ffffff";
+    c.stroke();
+    c.beginPath();
+    c.moveTo(32 - 6 * s, 32 - 3 * s);
+    c.lineTo(32 + 3 * s, 32 - 5 * s);
+    c.lineTo(32 - 1 * s, 32 + 7 * s);
+    c.closePath();
+    c.fillStyle = "rgba(255,255,255,0.55)";
+    c.fill();
     tex.refresh();
   }
 

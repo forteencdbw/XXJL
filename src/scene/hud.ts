@@ -4,6 +4,7 @@ import { GAME } from "../config";
 import { DISHES, formatCountdown, getNextRepThreshold, getQueueStatus, getRepLevelInfo, getTotalBoothCount, isRarePatron } from "../logic";
 import { boothLabel, cookProgress } from "../booth";
 import { CHRONICLE_MAX_LINES, COLOR_STAFF, SCREEN_W, XIAN_FONT } from "./constants";
+import { hasCoinToken, StoneText } from "./stoneText";
 import type { BoothState } from "./types";
 import type { TavernScene } from "./TavernScene";
 
@@ -20,7 +21,7 @@ export class HudMethods {
     if (business) this.playerLabel.setPosition(this.playerChar.x, this.playerChar.y - 120);
 
     // 欠债时数字标红
-    this.coinsText.setText(`灵石：${this.displayedCoins}`).setColor(this.displayedCoins < 0 ? "#ff8a7a" : "#ffe6a8");
+    this.coinsText.setText(`${this.displayedCoins} 灵石`).setColor(this.displayedCoins < 0 ? "#ff8a7a" : "#ffe6a8");
     this.jadeText.setText(`仙玉：${this.jade}`);
     this.levelText.setText(`酒楼等级：${this.level}`);
     const queue = getQueueStatus({
@@ -209,20 +210,23 @@ export class HudMethods {
     if (this.focusing) return;
     if (this.time.now - this.lastHintAt < 1400) return;
     this.lastHintAt = this.time.now;
-    const toast = this.add
-      .text(SCREEN_W / 2, 142, message, {
-        fontSize: "18px",
-        color: "#ffe6c8",
-        backgroundColor: "rgba(30,22,15,0.9)",
-        padding: { x: 12, y: 6 },
-        align: "center",
-        wordWrap: { width: 560 },
-        fontFamily: XIAN_FONT,
-      })
-      .setOrigin(0.5, 0)
-      .setScrollFactor(0)
-      .setDepth(45)
-      .setAlpha(0);
+    const style: Phaser.Types.GameObjects.Text.TextStyle = {
+      fontSize: "18px",
+      color: "#ffe6c8",
+      backgroundColor: "rgba(30,22,15,0.9)",
+      padding: { x: 12, y: 6 },
+      align: "center",
+      wordWrap: { width: 560 },
+      fontFamily: XIAN_FONT,
+    };
+    const toast = hasCoinToken(message)
+      ? new StoneText(this, SCREEN_W / 2, 142, message, style, 0.5, 0).setScrollFactor(0).setDepth(45).setAlpha(0)
+      : this.add
+          .text(SCREEN_W / 2, 142, message, style)
+          .setOrigin(0.5, 0)
+          .setScrollFactor(0)
+          .setDepth(45)
+          .setAlpha(0);
     this.hintToast?.destroy();
     this.hintToast = toast;
     this.tweens.add({

@@ -1,6 +1,7 @@
 // 二级页面：营造（雅座扩建、起楼、灶台、门幡）及其购买。
 import { playSfx } from "../../audio";
 import { DISHES, FLOOR_UNLOCKS, INGREDIENT_BY_ID, MAX_FLOORS, adjustIngredient, getSignUpgradeCost, getStoveSpeedFactor, getStoveUpgradeCost, getTotalBoothCount, getUpgradeCost, pickRewardIngredient } from "../../logic";
+import { StoneText } from "../stoneText";
 import type { TavernScene } from "../TavernScene";
 
 export class BuildOverlayMethods {
@@ -21,19 +22,19 @@ export class BuildOverlayMethods {
       const eligible = this.level >= def.level;
       const affordable = eligible && this.coins >= def.cost;
       layer.add(
-        this.add
-          .text(
-            430,
-            52,
-            eligible ? `起${nextFloor === 1 ? "二楼" : "三楼"} · ${def.cost} 灵石` : `需 Lv${def.level} 起楼`,
-            {
-              fontSize: "20px",
-              color: affordable ? "#ffffff" : "#8a7a62",
-              backgroundColor: affordable ? "#8a2a22" : "#2a2018",
-              padding: { x: 14, y: 10 },
-            },
-          )
-          .setInteractive({ useHandCursor: true })
+        new StoneText(
+          this,
+          430,
+          52,
+          eligible ? `起${nextFloor === 1 ? "二楼" : "三楼"} · ${def.cost} 灵石` : `需 Lv${def.level} 起楼`,
+          {
+            fontSize: "20px",
+            color: affordable ? "#ffffff" : "#8a7a62",
+            backgroundColor: affordable ? "#8a2a22" : "#2a2018",
+            padding: { x: 14, y: 10 },
+          },
+        )
+          .makeInteractive()
           .on("pointerup", () => {
             if (!eligible) {
               this.showHint(`酒楼到 Lv${def.level} 才能起${nextFloor === 1 ? "二楼" : "三楼"}`);
@@ -88,7 +89,7 @@ export class BuildOverlayMethods {
         this.add.text(56, y + 50, row.desc, { fontSize: "17px", color: "#bbbbbb", wordWrap: { width: 460 } }),
       );
       layer.add(
-        this.add.text(56, y + 88, `费用 ${row.cost} 灵石`, {
+        new StoneText(this, 56, y + 88, `费用 ${row.cost} 灵石`, {
           fontSize: "19px",
           color: affordable ? "#9fe870" : "#ff9a8a",
         }),

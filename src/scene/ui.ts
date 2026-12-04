@@ -3,6 +3,7 @@ import Phaser from "phaser";
 import { loadAudioSettings, playSfx } from "../audio";
 import { NIGHT_COLOR } from "../logic";
 import { NIGHT_PANEL_Y, NIGHT_STRIP_Y, SCREEN_H, SCREEN_W, STATUS_BAR_H, XIAN_FONT } from "./constants";
+import { StoneText } from "./stoneText";
 import type { BarButton, TapText } from "./types";
 import type { TavernScene } from "./TavernScene";
 
@@ -140,16 +141,15 @@ export class UiMethods {
     this.hudChips.strokeRoundedRect(12, 36, 254, 30, 7);
     this.hudChips.strokeRoundedRect(270, 36, 434, 30, 7);
 
-    this.coinsText = this.addUiText(24, 6, "", "26px", "#ffe6a8");
+    this.coinsText = this.addStoneText(24, 6, "", "26px", "#ffe6a8", true);
     this.jadeText = this.addUiText(190, 6, "", "26px", "#9fd8ff");
     this.levelText = this.addUiText(400, 6, "", "18px", "#87ceeb");
     this.queueText = this.addUiText(24, 40, "", "24px", "#d8c8a8");
     // 状态栏最右：营业时钟的时辰
     this.clockText = this.addUiText(696, 9, "", "21px", "#ffd98a").setOrigin(1, 0);
     this.clockText.setStyle({ fontStyle: "bold" });
-    this.goalText = this.addUiText(440, 40, "", "25px", "#e0c060");
-    this.goalText.setWordWrapWidth(260);
-    this.sessionText = this.addUiText(24, 70, "", "21px", "#a8b8c8");
+    this.goalText = this.addStoneText(440, 40, "", "25px", "#e0c060", true);
+    this.sessionText = this.addStoneText(24, 70, "", "21px", "#a8b8c8");
     // 声望常驻在进度行右侧：称号 + 当前/下一级 + 细进度条
     this.reputationText = this.addUiText(696, 70, "", "20px", "#d9b45a").setOrigin(1, 0);
     this.reputationBarBg = this.add
@@ -163,11 +163,9 @@ export class UiMethods {
       .setScale(0, 1)
       .setScrollFactor(0)
       .setDepth(30.7);
-    this.chronicleText = this.addUiText(24, 96, "", "17px", "#b8b0a0");
+    this.chronicleText = this.addStoneText(24, 96, "", "17px", "#b8b0a0");
     this.weatherBadge = this.addUiText(24, 176, "", "17px", "#e0c9a0").setVisible(false);
-    [this.coinsText, this.jadeText, this.queueText, this.goalText].forEach(
-      (text) => text.setStyle({ fontStyle: "bold" }),
-    );
+    [this.jadeText, this.queueText].forEach((text) => text.setStyle({ fontStyle: "bold" }));
     this.levelText.setVisible(false);
 
     // 左下角最底部的版本号：压在所有层之上，标题页、营业、夜修都看得到
@@ -253,6 +251,13 @@ export class UiMethods {
   addUiText(this: TavernScene, x: number, y: number, text: string, fontSize: string, color: string): Phaser.GameObjects.Text {
     const t = this.add.text(x, y, text, { fontSize, color }).setDepth(31).setScrollFactor(0);
     return t;
+  }
+
+  /** HUD 用的灵石文本：数字后跟灵石图标。 */
+  addStoneText(this: TavernScene, x: number, y: number, text: string, fontSize: string, color: string, bold = false): StoneText {
+    const style: Phaser.Types.GameObjects.Text.TextStyle = { fontSize, color };
+    if (bold) style.fontStyle = "bold";
+    return new StoneText(this, x, y, text, style).setDepth(31).setScrollFactor(0);
   }
 
   /** 给手写的文本按钮加一圈可点余量，避免只点中文字本身。 */

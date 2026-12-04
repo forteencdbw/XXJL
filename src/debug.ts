@@ -1,4 +1,5 @@
 import Phaser from "phaser";
+import { StoneText } from "./scene/stoneText";
 
 /** 只在开发环境挂载的调试面板。生产构建通过动态 import 整块剔除。 */
 export interface DebugActions {
@@ -33,14 +34,13 @@ export function setupDebug(scene: Phaser.Scene, actions: DebugActions) {
     ];
 
     items.forEach((item, i) => {
-      const btn = scene.add
-        .text(60, 160 + i * 70, item.label, {
-          fontSize: "20px",
-          color: "#ffffff",
-          backgroundColor: "#3a3a3a",
-          padding: { x: 16, y: 10 },
-        })
-        .setInteractive({ useHandCursor: true })
+      const btn = new StoneText(scene, 60, 160 + i * 70, item.label, {
+        fontSize: "20px",
+        color: "#ffffff",
+        backgroundColor: "#3a3a3a",
+        padding: { x: 16, y: 10 },
+      })
+        .makeInteractive()
         .on("pointerdown", item.run);
       layer.add(btn);
     });

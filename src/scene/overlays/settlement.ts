@@ -1,6 +1,7 @@
 // 结算弹窗：本局收益在开张时已锁定，这里只列账与明日预告（ADR-0026）。
 import { DISHES, getDailySpecial, getRepLevelInfo, getUpgradeCost, isFestivalDay } from "../../logic";
 import { CARD_W, SCREEN_H, SCREEN_W, STATUS_BAR_H, XIAN_FONT } from "../constants";
+import { StoneText } from "../stoneText";
 import type { TavernScene } from "../TavernScene";
 
 export class SettlementOverlayMethods {
@@ -79,7 +80,7 @@ export class SettlementOverlayMethods {
     panel.add(this.add.text(left, 20, "今日营业结束", { fontSize: "34px", color: "#ffe6a8", fontFamily: XIAN_FONT }));
     panel.add(this.add.text(left, 76, "今日净收益", { fontSize: "17px", color: "#a89472" }));
     panel.add(
-      this.add.text(left, 94, `${netIncome >= 0 ? "+" : ""}${netIncome} 灵石`, {
+      new StoneText(this, left, 94, `${netIncome >= 0 ? "+" : ""}${netIncome} 灵石`, {
         fontSize: "54px",
         color: netIncome >= 0 ? "#9fe870" : "#ff9a8a",
         fontFamily: XIAN_FONT,
@@ -99,7 +100,7 @@ export class SettlementOverlayMethods {
       panel.add(this.add.text(left, y, "贵客结算", { fontSize: "18px", color: "#aaaaaa" }));
       y += 30;
       for (const line of this.lastSpecialLines) {
-        panel.add(this.add.text(left + 16, y, line, { fontSize: "17px", color: "#e8e0c8", wordWrap: { width: 520 } }));
+        panel.add(new StoneText(this, left + 16, y, line, { fontSize: "17px", color: "#e8e0c8" }));
         y += 26;
       }
       y += 10;
@@ -110,10 +111,9 @@ export class SettlementOverlayMethods {
       y += 30;
       for (const line of this.lastScriptLines) {
         panel.add(
-          this.add.text(left + 16, y, line, {
+          new StoneText(this, left + 16, y, line, {
             fontSize: "17px",
             color: line.includes("【事件】") && line.includes("-") ? "#ff9a8a" : "#e8e8e8",
-            wordWrap: { width: 520 },
           }),
         );
         y += 26;
@@ -136,7 +136,7 @@ export class SettlementOverlayMethods {
       y += 30;
       for (const w of this.lastWages) {
         panel.add(
-          this.add.text(left + 16, y, `${w.name} · ${w.stars} 星 · 日薪 ${w.wage} 灵石`, {
+          new StoneText(this, left + 16, y, `${w.name} · ${w.stars} 星 · 日薪 ${w.wage} 灵石`, {
             fontSize: "19px",
             color: "#e8e8e8",
           }),
@@ -151,7 +151,7 @@ export class SettlementOverlayMethods {
       y += 30;
       for (const d of this.lastLoanDues) {
         panel.add(
-          this.add.text(left + 16, y, `${d.name} · 本期还 ${d.due} 灵石`, { fontSize: "19px", color: "#e8e8e8" }),
+          new StoneText(this, left + 16, y, `${d.name} · 本期还 ${d.due} 灵石`, { fontSize: "19px", color: "#e8e8e8" }),
         );
         y += 28;
       }
@@ -159,7 +159,7 @@ export class SettlementOverlayMethods {
     }
 
     summary.forEach((line) => {
-      panel.add(this.add.text(left, y, line, { fontSize: "21px", color: "#e8e8e8" }));
+      panel.add(new StoneText(this, left, y, line, { fontSize: "21px", color: "#e8e8e8" }));
       y += 34;
     });
 
