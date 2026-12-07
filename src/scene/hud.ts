@@ -125,6 +125,8 @@ export class HudMethods {
     this.businessOpenButton.box.setAlpha(canOpen ? 1 : 0.55);
     if (this.businessOpenButton.box.input) this.businessOpenButton.box.input.enabled = canOpen;
     this.cultivationPageButton.setVisible(cultivating);
+    this.arrayPageButton.setVisible(cultivating);
+    this.arrayPageButton.setAlpha(this.session !== "idle" || this.settling ? 0.55 : 1);
     this.cultivationHomeButton.setVisible(cultivating);
     const disabledAlpha = this.settling ? 0.4 : 1;
     this.businessHomeButton.box.setAlpha(disabledAlpha);

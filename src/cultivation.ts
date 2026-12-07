@@ -93,22 +93,22 @@ export function mentorFactor(realm: number, mentorRealm: number | null): number 
   return 1 + C.mentor.base + (mentorRealm - realm) * C.mentor.perRealm;
 }
 
-/** 不算伤势的修炼速度（修为/分钟）。 */
-export function baseRate(c: Pick<Cultivation, "realm">, root: RootElement[], mentorRealm: number | null): number {
-  return REALMS[c.realm].rate * GAME.staff.roots[root.length - 1].cultRate * mentorFactor(c.realm, mentorRealm);
+/** 不算伤势的修炼速度（修为/分钟）；arrayRate 是该受益位的聚灵阵倍率。 */
+export function baseRate(c: Pick<Cultivation, "realm">, root: RootElement[], mentorRealm: number | null, arrayRate = 1): number {
+  return REALMS[c.realm].rate * GAME.staff.roots[root.length - 1].cultRate * mentorFactor(c.realm, mentorRealm) * arrayRate;
 }
 
 /** 当前修炼速度（修为/分钟），含经脉受损的降速。 */
-export function ratePerMinute(c: Cultivation, root: RootElement[], mentorRealm: number | null, now: number): number {
+export function ratePerMinute(c: Cultivation, root: RootElement[], mentorRealm: number | null, now: number, arrayRate = 1): number {
   const injured = c.injury && c.injury.until > now ? c.injury.severity * C.injury.slow : 0;
-  return baseRate(c, root, mentorRealm) * (1 - injured);
+  return baseRate(c, root, mentorRealm, arrayRate) * (1 - injured);
 }
 
 /** 把修为从 settledAt 结算到 now；伤势中途到期就分两段算。离线多久都全额给。
  *  gain=false 时不加修为，但仍推进 settledAt、清掉到期的伤势——营业/空闲/采集期间时间照走，只是不算修炼。 */
-export function settle(c: Cultivation, root: RootElement[], mentorRealm: number | null, now: number, gain = true): void {
+export function settle(c: Cultivation, root: RootElement[], mentorRealm: number | null, now: number, gain = true, arrayRate = 1): void {
   if (now <= c.settledAt) return;
-  const rate = baseRate(c, root, mentorRealm);
+  const rate = baseRate(c, root, mentorRealm, arrayRate);
   const totalMs = now - c.settledAt;
   let hurtMs = 0;
   let severity = 0;
@@ -184,10 +184,12 @@ export interface ChanceInput {
   /** 服几颗护脉丹。 */
   meridianPills: number;
   now: number;
+  /** 聚灵阵给的地利成数增量，缺省 0（无覆盖）。 */
+  geo?: number;
 }
 
 /** 突破成功率逐项拆解（突破进下一境界）。 */
-export function chanceParts({ c, root, element, guardianRealms, meridianPills, now }: ChanceInput): ChancePart[] {
+export function chanceParts({ c, root, element, guardianRealms, meridianPills, now, geo = 0 }: ChanceInput): ChancePart[] {
   const target = REALMS[Math.min(c.realm + 1, REALMS.length - 1)];
   const guardian = Math.min(
     C.guardian.cap,
@@ -200,7 +202,7 @@ export function chanceParts({ c, root, element, guardianRealms, meridianPills, n
     { label: "基础", value: target.baseChance },
     { label: "根基", value: curve(C.foundationCurve, foundationLayers(c)) },
     { label: "天时", value: weatherBonus(root, element) },
-    { label: "地利", value: 0, note: "聚灵阵（未开放）" },
+    { label: "地利", value: geo },
     { label: "人和", value: guardian },
     { label: "护脉丹", value: C.meridianPill.first * 2 * (1 - Math.pow(0.5, Math.max(0, meridianPills))) },
   ];

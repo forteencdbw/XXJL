@@ -43,13 +43,13 @@ export class CultivationMethods {
 
   /** 当前修炼速度；不在修炼去处的人为 0（营业、空闲、采集、护法）。 */
   cultRate(this: TavernScene, e: Employee): number {
-    return this.gainsCultivation(e) ? ratePerMinute(e.cult, e.root, this.mentorRealmFor(e), Date.now()) : 0;
+    return this.gainsCultivation(e) ? ratePerMinute(e.cult, e.root, this.mentorRealmFor(e), Date.now(), this.arrayRateFor(e)) : 0;
   }
 
   /** 把全员修为结算到现在（改指点、改去处、治伤、跳时之前都要先结一次，旧速度只管过去）。 */
   settleAllCultivation(this: TavernScene) {
     const now = Date.now();
-    for (const e of this.workforce()) settle(e.cult, e.root, this.mentorRealmFor(e), now, this.gainsCultivation(e));
+    for (const e of this.workforce()) settle(e.cult, e.root, this.mentorRealmFor(e), now, this.gainsCultivation(e), this.arrayRateFor(e));
   }
 
   /** 每帧调用、每 3 秒结算一次（显示的修为也随之 3 秒一跳）；闭关到期就出关见分晓。修为走墙钟，关页面也照涨。 */
@@ -137,6 +137,7 @@ export class CultivationMethods {
       element: dailyElement(localDateKey()),
       guardianRealms: this.cultGuardians.flatMap((id) => this.employeeById(id)?.cult.realm ?? []),
       meridianPills: this.cultMeridianPills,
+      geo: this.arrayGeoFor(e),
       now: Date.now(),
     });
   }

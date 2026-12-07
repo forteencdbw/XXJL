@@ -27,6 +27,8 @@ export class GatheringOverlayMethods {
     for (const spot of GATHERING_SPOTS) {
       const g = this.gathering[spot.id];
       if (!g || !isGatherReady(g.startedAt, now)) continue;
+      // 归来会改变受益位集合，先按旧倍率结清修为
+      this.settleAllCultivation();
       delete this.gathering[spot.id];
       if (this.speedupConfirm === `gather:${spot.id}`) this.speedupConfirm = null;
       changed = true;

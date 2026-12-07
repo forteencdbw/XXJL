@@ -64,6 +64,22 @@ describe("存档编解码", () => {
     expect(old1.employees[0].look.body).toBeTypeOf("number");
   });
 
+  it("聚灵阵布局：新档与旧档没有该键，合法布局往返不变", () => {
+    expect("array" in newSave()).toBe(false);
+    expect("array" in parseSave(JSON.parse(JSON.stringify(newSave())))!).toBe(false);
+    const s = newSave();
+    s.array = { s0: "zhu", s5: "qi" };
+    expect(parseSave(JSON.parse(JSON.stringify(s)))!.array).toEqual(s.array);
+  });
+
+  it("脏布局按当前酒楼等级的容量清洗", () => {
+    const s = newSave();
+    s.array = { s0: "zhu", bogus: "qi", s5: "nope", s6: 7, s10: "qi", s11: "ding" } as never;
+    expect(parseSave(JSON.parse(JSON.stringify(s)))!.array).toEqual({ s0: "zhu", s10: "qi" });
+    s.level = 6;
+    expect(parseSave(JSON.parse(JSON.stringify(s)))!.array).toEqual({ s0: "zhu", s10: "qi", s11: "ding" });
+  });
+
   it("新档原样存再读回来不变", () => {
     const s = newSave({ playerGender: "female" });
     expect(parseSave(JSON.parse(JSON.stringify(s)))).toEqual(JSON.parse(JSON.stringify(s)));

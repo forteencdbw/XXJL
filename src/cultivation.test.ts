@@ -10,6 +10,7 @@ import {
   formatXp,
   isBottleneck,
   newCultivation,
+  ratePerMinute,
   resolveSeclusion,
   sanitizeCultivation,
   settle,
@@ -176,6 +177,27 @@ describe("突破成功率", () => {
     expect(c.foundation).toBe(0);
     const retry = chanceTotal(chanceParts(input({ c, now: 0 })));
     expect(retry).toBeLessThan(fresh);
+  });
+
+  it("聚灵阵倍率线性作用于修炼速度，settle 与 ratePerMinute 同源", () => {
+    const base = ratePerMinute(newCultivation(0, 1), FOUR_ROOT, null, 0);
+    expect(ratePerMinute(newCultivation(0, 1), FOUR_ROOT, null, 0, 1.3)).toBeCloseTo(base * 1.3);
+    const a = newCultivation(0, 1);
+    const b = newCultivation(0, 1);
+    settle(a, FOUR_ROOT, null, MINUTE);
+    settle(b, FOUR_ROOT, null, MINUTE, true, 1.3);
+    expect(b.xp).toBeCloseTo(a.xp * 1.3);
+  });
+
+  it("地利是一项逐项展示的 part；闭关快照不随换阵重算改变", () => {
+    const withGeo = chanceParts(input({ geo: 0.12 }));
+    expect(withGeo.find((p) => p.label === "地利")!.value).toBe(0.12);
+    const c = input().c;
+    startSeclusion(c, chanceTotal(withGeo), [], 0, () => 0.1);
+    const snap = { chance: c.seclusion!.chance, success: c.seclusion!.success };
+    expect(chanceTotal(chanceParts(input({ c, geo: 0 })))).toBeLessThan(chanceTotal(withGeo));
+    expect(c.seclusion).toMatchObject(snap);
+    expect(resolveSeclusion(c, c.seclusion!.endsAt)).toBe(true);
   });
 
   it("闭关结果发起时就定好；成功进下一境界初期并清空根基与感悟", () => {

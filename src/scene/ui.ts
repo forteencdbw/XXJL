@@ -206,6 +206,9 @@ export class UiMethods {
     this.cultivationPageButton = this.addUiButton(170, 1186, () => this.buildCultivationOverlay(), { x: 30, y: 28 }, 6, "22px");
     this.cultivationPageButton.setBackgroundColor("#3a2e4a");
     this.cultivationPageButton.setText("修为");
+    this.arrayPageButton = this.addUiButton(350, 1186, () => this.buildArrayOverlay(), { x: 20, y: 28 }, 6, "22px");
+    this.arrayPageButton.setBackgroundColor("#2a3a4a");
+    this.arrayPageButton.setText("聚灵阵");
     this.cultivationHomeButton = this.addUiButton(530, 1186, () => this.enterHome(), { x: 24, y: 28 }, 6, "22px");
     this.cultivationHomeButton.setBackgroundColor("#2a2418");
     this.cultivationHomeButton.setText("返回主界面");

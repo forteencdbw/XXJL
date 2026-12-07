@@ -1,6 +1,6 @@
 # 聚灵阵设计决策规格
 
-状态：已定稿，供后续实现规划使用。本文是索引与交接，不存放决议细节；每条规则的完整口径只在 [聚灵阵设计决策规格](https://github.com/forteencdbw/XXJL/issues/6) 的 `Decisions so far` 所链接的结案票里。本文不写具体数值、UI、存档结构或代码。
+状态：已定稿，第一版已实现。本文是索引与交接，不存放决议细节；每条规则的完整口径只在 [聚灵阵设计决策规格](https://github.com/forteencdbw/XXJL/issues/6) 的 `Decisions so far` 所链接的结案票里。本文不写具体数值、UI、存档结构或代码。
 
 ## 术语
 
@@ -52,9 +52,9 @@
 - [写出验收场景与状态跃迁](https://github.com/forteencdbw/XXJL/issues/11) 的[原型材料评论](https://github.com/forteencdbw/XXJL/issues/11#issuecomment-7469962807) 已用 3 个场景 + 1 次 `指派周期` 跃迁 + 两两 Pareto 非压倒表，演示这两条结论；相对等级只是可评审假设，不是平衡数值。
 - [聚灵阵设计决策规格](https://github.com/forteencdbw/XXJL/issues/6) 的 6 张子票全 closed，`Not yet specified` 为空，`Out of scope` 为最终边界。
 
-## 待实现项
+## 实现落点索引
 
-以下都不在本规格内，留给实现 / 数值 / 文档清理阶段：
+以下都不在本规格内，已由实现阶段落地；具体口径见 ADR-0029、`src/config.ts` 的 `GAME.array`、`src/array.ts` 与 `src/ARCHITECTURE.md`，验收场景在 `src/array.test.ts`。
 
 - 位点数量与边清单、角色到 `受益位` 的落点算法、五行标签分布与 `聚灵物` 种类表。
 - `可摆放聚灵物上限` 的阈值与公式；`聚灵物` 来源。
@@ -65,4 +65,4 @@
 ## 边界与已知风险
 
 - 法坛容量仍是 `docs/adr/0025-character-single-assignment.md` 预留的未来设计，本规格不定义；受益位上界由员工上限 + 掌柜与位点总数共同保证。
-- 现有 8 个视觉座位与 7 名伙计上限只是数量巧合，没有现成图结构或存档挂点；`src/config.ts` 的十成校验仍假设 `地利 = 0`。实现阶段需要一起补齐。
+- 现有 8 个视觉座位与 7 名伙计上限只是数量巧合；第一版已补齐位点图、存档挂点与 `地利`，十成校验仍保持「不靠地利也能堆满十成」（见 ADR-0029）。

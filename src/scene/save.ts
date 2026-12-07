@@ -41,6 +41,7 @@ export class SaveMethods {
       lastGiftDate: this.lastGiftDate,
       giftStreak: this.giftStreak,
       floorsBuilt: this.floorsBuilt,
+      array: { ...this.arrayLayout },
       // 营业中与待结算都落盘：关页不能丢掉这一局（ADR-0026）
       session: this.session === "idle" ? undefined : this.sessionSnapshot(),
     };
@@ -103,6 +104,8 @@ export class SaveMethods {
     this.lastGiftDate = data.lastGiftDate;
     this.giftStreak = data.giftStreak;
     this.floorsBuilt = data.floorsBuilt;
+    this.arrayLayout = data.array ?? {};
+    this.arrayDraft = { ...this.arrayLayout };
     this.restoreInterruptedSession(data.session);
   }
 
@@ -137,7 +140,6 @@ export class SaveMethods {
     }
   }
 
-  /** 准备阶段与营业中都会落盘；营业中存的是进行时快照（刷新＝提前打烊）。待结算不落盘。 */
   /** 准备阶段、营业中与待结算都落盘；待结算也存快照，关页不丢收益。 */
   save(this: TavernScene) {
     if (this.suppressSave) return;

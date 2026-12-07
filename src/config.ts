@@ -8,6 +8,8 @@
 //  比例 0.5 = 50%。颜色、动画、坐标等纯表现数值不在这里。
 // ============================================================
 
+import type { RootElement } from "./logic";
+
 /** 万、亿：境界修为动辄上亿，写成 40 * W 更好读。 */
 const W = 10_000;
 const Y = 100_000_000;
@@ -542,6 +544,53 @@ export const GAME = {
     mentor: { base: 0.2, perRealm: 0.3 },
   },
 
+  /** 聚灵阵：固定位点图、聚灵物与产出曲线（ADR-0029）。坐标等表现值不在这里。 */
+  array: {
+    /** 聚灵位：顺序决定受益位探测顺序，element 是定性「地脉倾向」；开局全可用 */
+    sites: [
+      { id: "s0", element: "wood" },
+      { id: "s1", element: "fire" },
+      { id: "s2", element: "earth" },
+      { id: "s3", element: "metal" },
+      { id: "s4", element: "water" },
+      { id: "s5", element: "wood" },
+      { id: "s6", element: "fire" },
+      { id: "s7", element: "earth" },
+      { id: "s8", element: "metal" },
+      { id: "s9", element: "water" },
+      { id: "s10", element: "wood" },
+      { id: "s11", element: "fire" },
+    ] as { id: string; element: RootElement }[],
+    /** 无向边 / 通灵路径：12 条环边 + 5 条弦，度数 2/3/4 不等 */
+    edges: [
+      ["s0", "s1"], ["s1", "s2"], ["s2", "s3"], ["s3", "s4"], ["s4", "s5"], ["s5", "s6"],
+      ["s6", "s7"], ["s7", "s8"], ["s8", "s9"], ["s9", "s10"], ["s10", "s11"], ["s11", "s0"],
+      ["s0", "s4"], ["s0", "s6"], ["s2", "s7"], ["s5", "s9"], ["s8", "s11"],
+    ] as [string, string][],
+    /** 聚灵物：radius 是图半径（跳数），element 与所在位点地脉相合时加成 */
+    items: [
+      { id: "zhu", name: "聚灵珠", radius: 1, power: 2, element: "fire" },
+      { id: "qi", name: "引灵旗", radius: 2, power: 1, element: "wood" },
+      { id: "ding", name: "镇脉鼎", radius: 1, power: 1.4, element: "earth" },
+    ] as { id: string; name: string; radius: number; power: number; element: RootElement }[],
+    /** 可摆放上限随酒楼等级平坦扩展，不超过位点总数 */
+    capThresholds: [
+      { level: 1, cap: 2 }, { level: 3, cap: 4 }, { level: 6, cap: 6 }, { level: 10, cap: 8 },
+    ] as { level: number; cap: number }[],
+    /** 改阵：一次整份摆法提交固定扣的灵石 */
+    resetCost: 8,
+    /** 每跳衰减；与地脉相合的加成；局部聚灵值上限 */
+    decay: 0.5,
+    matchBonus: 0.5,
+    localCap: 6,
+    /** 长线修为倍率曲线：横轴是局部聚灵值，纵轴是加成，末端封顶 rateCap */
+    rateCurve: [[0, 0], [1, 0.1], [3, 0.22], [6, 0.3]] as [number, number][],
+    rateCap: 0.3,
+    /** 地利曲线：只取瓶颈角色受益位的局部值，末端封顶 geoCap */
+    geoCurve: [[0, 0], [1, 0.04], [3, 0.09], [6, 0.12]] as [number, number][],
+    geoCap: 0.12,
+  },
+
   /** 灵石商行 */
   bank: {
     /** 借款：principal 到手，totalRepay 总共要还，unlockLevel 酒楼等级，minDay 第几天起开放 */
@@ -689,6 +738,7 @@ export function validateConfig(cfg: GameConfig): string[] {
   for (let i = 1; i < cu.foundationCurve.length; i++)
     if (cu.foundationCurve[i][0] <= cu.foundationCurve[i - 1][0]) errors.push(`cultivation.foundationCurve[${i}] 的横轴要大于上一项`);
   // 设计要求每重都能靠准备堆满十成（不靠失败攒感悟）：按最吃亏的五行杂灵根算
+  // 不含地利：不靠聚灵阵也要能堆满十成，把 geoCap 计入只会放松这条保证
   const maxFoundation = cu.foundationCurve[cu.foundationCurve.length - 1][1];
   cfg.realms.slice(1).forEach((r) => {
     const max = r.baseChance + maxFoundation + cu.weather.same / 5 + cu.guardian.cap + cu.meridianPill.first * 2;
@@ -702,5 +752,61 @@ export function validateConfig(cfg: GameConfig): string[] {
   if (st.pityBatches < 1) errors.push("staff.pityBatches 至少为 1");
   if (cfg.tavern.floorPriceMultipliers.length < 3) errors.push("tavern.floorPriceMultipliers 需要 3 项（1F/2F/3F）");
   if (cfg.tavern.floorPatienceMultipliers.length < 3) errors.push("tavern.floorPatienceMultipliers 需要 3 项（1F/2F/3F）");
+  const ar = cfg.array;
+  const wordTable = new Set(["metal", "wood", "water", "fire", "earth"]);
+  const siteIds = new Set(ar.sites.map((s) => s.id));
+  if (siteIds.size !== ar.sites.length) errors.push("array.sites 里有重复的 id");
+  if (new Set(ar.sites.map((s) => s.element)).size < 2) errors.push("array.sites 至少要有两种地脉倾向");
+  ar.sites.forEach((s, i) => {
+    if (!wordTable.has(s.element)) errors.push(`array.sites[${i}] 的五行「${s.element}」不认识`);
+  });
+  const itemIds = new Set(ar.items.map((it) => it.id));
+  if (itemIds.size !== ar.items.length) errors.push("array.items 里有重复的 id");
+  ar.items.forEach((it, i) => {
+    if (!Number.isInteger(it.radius) || it.radius < 1 || it.radius > ar.sites.length)
+      errors.push(`array.items[${i}] 的 radius 要在 1 到位点数之间`);
+    if (!(it.power > 0)) errors.push(`array.items[${i}] 的 power 要大于 0`);
+    if (!wordTable.has(it.element)) errors.push(`array.items[${i}] 的五行「${it.element}」不认识`);
+  });
+  const edgeKeys = new Set<string>();
+  const degrees = new Map<string, number>();
+  ar.edges.forEach(([a, b], i) => {
+    if (!siteIds.has(a) || !siteIds.has(b)) errors.push(`array.edges[${i}] 引用了不存在的聚灵位`);
+    else {
+      if (a === b) errors.push(`array.edges[${i}] 不能有自环`);
+      const key = a < b ? `${a}|${b}` : `${b}|${a}`;
+      if (edgeKeys.has(key)) errors.push(`array.edges[${i}] 是重复的边`);
+      edgeKeys.add(key);
+      degrees.set(a, (degrees.get(a) ?? 0) + 1);
+      degrees.set(b, (degrees.get(b) ?? 0) + 1);
+    }
+  });
+  if (new Set(degrees.values()).size < 2) errors.push("array.edges 的度数不能全等");
+  if (!(ar.decay > 0 && ar.decay <= 1)) errors.push("array.decay 要在 0 到 1 之间");
+  if (!(ar.localCap > 0)) errors.push("array.localCap 要大于 0");
+  if (!(ar.resetCost > 0)) errors.push("array.resetCost 要大于 0");
+  const th = ar.capThresholds;
+  if (th[0]?.level !== 1) errors.push("array.capThresholds[0].level 必须为 1");
+  for (let i = 1; i < th.length; i++) {
+    if (th[i].level <= th[i - 1].level || th[i].cap <= th[i - 1].cap)
+      errors.push(`array.capThresholds[${i}] 的 level 与 cap 都要大于上一项`);
+  }
+  if (th[th.length - 1].cap > ar.sites.length) errors.push("array.capThresholds 的上限不能超过位点数");
+  const checkCurve = (points: [number, number][], cap: number, path: string) => {
+    if (points[0]?.[0] !== 0 || points[0]?.[1] !== 0) errors.push(`${path} 要从 [0, 0] 开始`);
+    for (let i = 1; i < points.length; i++) {
+      const [x0, y0] = points[i - 1];
+      const [x1, y1] = points[i];
+      if (x1 <= x0 || y1 < y0) errors.push(`${path}[${i}] 的横轴要递增、纵轴不能下降`);
+      else if (i > 1) {
+        const [px, py] = points[i - 2];
+        if ((y1 - y0) / (x1 - x0) > (y0 - py) / (x0 - px)) errors.push(`${path}[${i}] 的加成要边际递减`);
+      }
+    }
+    if (points[points.length - 1]?.[1] !== cap) errors.push(`${path} 末端要等于对应的 cap`);
+  };
+  checkCurve(ar.rateCurve, ar.rateCap, "array.rateCurve");
+  checkCurve(ar.geoCurve, ar.geoCap, "array.geoCurve");
+  if (ar.geoCap > 1) errors.push("array.geoCap 不能大于 1");
   return errors;
 }

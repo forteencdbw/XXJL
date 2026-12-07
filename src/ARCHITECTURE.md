@@ -11,6 +11,7 @@ Phaser 3 + TypeScript 竖屏经营游戏。领域词汇见根目录 `GLOSSARY.md
 | `booth.ts` | **雅座生命周期**（纯逻辑）：领座→等菜→烹饪→待传→传菜→用膳→离店的全部状态切换、清空、选下一桌、桌卡文字。场景不直接改雅座字段，只调这里。`booth.test.ts` 覆盖。 |
 | `save.ts` | **存档编解码**（纯逻辑）：`newSave`（新档，所有开局数值）、`parseSave`（读档与导入共用的清洗，版本不符返回 null）、`SAVE_VERSION`。`save.test.ts` 覆盖。 |
 | `cultivation.ts` | **修炼**（纯逻辑）：修为按墙钟结算、小层自动升层、瓶颈转根基、突破成功率拆解与成数、闭关掷定与出关、经脉受损与感悟、丹药表、读档清洗。`cultivation.test.ts` 覆盖。 |
+| `array.ts` | **聚灵阵**（纯逻辑）：固定位点图与图半径、按受益位的局部聚灵值、落点与容量、倍率/地利的边际递减、改阵提交前置检查。`array.test.ts` 覆盖，含规格的 3 场景 + 指派周期跃迁验收。 |
 | `tasks.ts` | **主线任务**（纯逻辑）：任务链、动作/状态目标、领取推进、读档清洗。`tasks.test.ts` 覆盖。 |
 | `main.ts` | 入口：校验配置后启动 Phaser（`Scale.FIT` + `autoRound`；视口锚边与安全区在 `index.html`）。 |
 | `scene/` | 唯一的 Phaser 场景 `TavernScene`，按功能拆成多个文件（见下）。 |
@@ -32,6 +33,7 @@ Phaser 3 + TypeScript 竖屏经营游戏。领域词汇见根目录 `GLOSSARY.md
 - **加新状态字段**：只在 `TavernScene.ts` 的类里声明（不要写 `private`，其他文件要访问）。
 - **玩法计时一律用 `this.time.now`（场景时钟）或 `this.time` 计时器、`this.tweens` 补间**：打开任何页面都不再暂停营业（`worldPaused` 已移除）。例外：**现实时钟**（天色、状态栏时间）只允许 `SessionMethods.realNow()` 读 `new Date()`，只用于表现；**营业倒计时**（`scene/session.ts`）直接读 `Date.now()`，因为一局几分钟到几小时、关页面也要继续（ADR-0026）；**修为与闭关**（`scene/cultivation.ts`、`src/cultivation.ts`）和**采集冷却**（`scene/overlays/gathering.ts`，以及 `logic.ts` 的 `isGatherReady`、主界面与伙计页的采集倒计时）同样走墙钟，见 ADR-0017。
 - **加新子系统页面**：用 `this.openSubsystemPage(标题)` 开页（黑底、标题、底部关闭条都在里面，**不暂停**营业），往返回的 layer 里加内容即可。菜单、结算这类非子系统弹窗不走它。
+- **聚灵阵的约定**：落点是纯函数、草稿只用于预览、只有已生效布局进读数与存档；页面交互后整页重建，不加玩法计时器或独立周期。
 
 ## 想改什么，看哪个文件
 
@@ -68,6 +70,8 @@ Phaser 3 + TypeScript 竖屏经营游戏。领域词汇见根目录 `GLOSSARY.md
 | 伙计名单、个人详情（加点、分工）、招聘页（头像行 + 全身像 + 属性栏） | `scene/overlays/staff.ts` |
 | 修炼在场景侧：每秒结算全员修为、出关、发起闭关、指点、疗伤、仙玉跳时、买丹药 | `scene/cultivation.ts` |
 | 修为页（掌柜横卡 + 伙计两列、个人详情的成数拆解/五行日历/护法/闭关突破） | `scene/overlays/cultivation.ts` |
+| 聚灵阵页（位点图、受益位标记、预览摆放、一次整份摆法提交） | `scene/overlays/array.ts` |
+| 场景侧的聚灵阵：受益位落点、按受益位的修为倍率与地利、改阵扣费与生效顺序 | `scene/array.ts`（ADR-0029） |
 | 设置页（音量滑条、状态栏时钟、仅古制开关；玩法、账簿、存档入口） | `scene/overlays/settings.ts`；音量在 `audio.ts`，时钟偏好在 `clocksettings.ts`（ADR-0028） |
 | 灵石商行（借贷、丹药） | `scene/overlays/bank.ts` |
 | 结算弹窗 | `scene/overlays/settlement.ts` |
