@@ -362,6 +362,6 @@ export function parseSave(raw: unknown): SaveData | null {
         : undefined,
     giftStreak: count(data.giftStreak),
     floorsBuilt: Math.min(getMaxFloorsBuilt(level), count(data.floorsBuilt)),
-    ...(rec(data.array) ? { array: sanitizeArrayLayout(data.array, arrayCap(level)) } : {}),
+    ...(rec(data.array) ? { array: sanitizeArrayLayout(data.array, arrayCap(level), level) } : {}),
   };
 }

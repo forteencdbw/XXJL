@@ -41,6 +41,19 @@ describe("validateConfig", () => {
     expect(validateConfig(curve).join("\n")).toContain("边际递减");
   });
 
+  it("可用聚灵位阈值填错时指出具体项", () => {
+    const bad = structuredClone(GAME);
+    bad.array.siteThresholds[1].sites = 2;
+    expect(validateConfig(bad).join("\n")).toContain("array.siteThresholds[1] 的 level 与 sites 都要大于上一项");
+    const partial = structuredClone(GAME);
+    partial.array.siteThresholds[3].sites = 11;
+    expect(validateConfig(partial).join("\n")).toContain("array.siteThresholds 的末档要开放全部聚灵位");
+    const cap = structuredClone(GAME);
+    cap.array.siteThresholds[3].sites = 9;
+    cap.array.capThresholds[3].cap = 10;
+    expect(validateConfig(cap).join("\n")).toContain("array.capThresholds 的上限不能超过同级可用聚灵位数");
+  });
+
   it("十成校验不依赖地利，也不因地利放松", () => {
     const generous = structuredClone(GAME);
     generous.array.geoCap = 0.99;

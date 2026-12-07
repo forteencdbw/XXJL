@@ -68,16 +68,18 @@ describe("存档编解码", () => {
     expect("array" in newSave()).toBe(false);
     expect("array" in parseSave(JSON.parse(JSON.stringify(newSave())))!).toBe(false);
     const s = newSave();
-    s.array = { s0: "zhu", s5: "qi" };
+    s.array = { s0: "zhu", s1: "qi" };
     expect(parseSave(JSON.parse(JSON.stringify(s)))!.array).toEqual(s.array);
   });
 
-  it("脏布局按当前酒楼等级的容量清洗", () => {
+  it("脏布局按当前酒楼等级的容量与解锁位点清洗", () => {
     const s = newSave();
-    s.array = { s0: "zhu", bogus: "qi", s5: "nope", s6: 7, s10: "qi", s11: "ding" } as never;
-    expect(parseSave(JSON.parse(JSON.stringify(s)))!.array).toEqual({ s0: "zhu", s10: "qi" });
+    s.array = { s0: "zhu", bogus: "qi", s1: "nope", s2: 7, s5: "qi", s10: "qi", s11: "ding" } as never;
+    expect(parseSave(JSON.parse(JSON.stringify(s)))!.array).toEqual({ s0: "zhu" });
     s.level = 6;
-    expect(parseSave(JSON.parse(JSON.stringify(s)))!.array).toEqual({ s0: "zhu", s10: "qi", s11: "ding" });
+    expect(parseSave(JSON.parse(JSON.stringify(s)))!.array).toEqual({ s0: "zhu", s5: "qi" });
+    s.level = 10;
+    expect(parseSave(JSON.parse(JSON.stringify(s)))!.array).toEqual({ s0: "zhu", s5: "qi", s10: "qi", s11: "ding" });
   });
 
   it("新档原样存再读回来不变", () => {

@@ -546,7 +546,7 @@ export const GAME = {
 
   /** 聚灵阵：固定位点图、聚灵物与产出曲线（ADR-0029）。坐标等表现值不在这里。 */
   array: {
-    /** 聚灵位：顺序决定受益位探测顺序，element 是定性「地脉倾向」；开局全可用 */
+    /** 聚灵位：顺序决定受益位探测顺序，element 是定性「地脉倾向」；按顺序解锁前缀 */
     sites: [
       { id: "s0", element: "wood" },
       { id: "s1", element: "fire" },
@@ -573,7 +573,11 @@ export const GAME = {
       { id: "qi", name: "引灵旗", radius: 2, power: 1, element: "wood" },
       { id: "ding", name: "镇脉鼎", radius: 1, power: 1.4, element: "earth" },
     ] as { id: string; name: string; radius: number; power: number; element: RootElement }[],
-    /** 可摆放上限随酒楼等级平坦扩展，不超过位点总数 */
+    /** 可用聚灵位数：按 sites 顺序解锁前缀，与可摆放上限共用酒楼等级档位 */
+    siteThresholds: [
+      { level: 1, sites: 3 }, { level: 3, sites: 5 }, { level: 6, sites: 8 }, { level: 10, sites: 12 },
+    ] as { level: number; sites: number }[],
+    /** 可摆放上限随酒楼等级平坦扩展，不超过同级可用聚灵位数 */
     capThresholds: [
       { level: 1, cap: 2 }, { level: 3, cap: 4 }, { level: 6, cap: 6 }, { level: 10, cap: 8 },
     ] as { level: number; cap: number }[],
@@ -786,12 +790,23 @@ export function validateConfig(cfg: GameConfig): string[] {
   if (!(ar.localCap > 0)) errors.push("array.localCap 要大于 0");
   if (!(ar.resetCost > 0)) errors.push("array.resetCost 要大于 0");
   const th = ar.capThresholds;
+  const sh = ar.siteThresholds;
+  if (sh[0]?.level !== 1) errors.push("array.siteThresholds[0].level 必须为 1");
+  for (let i = 1; i < sh.length; i++) {
+    if (sh[i].level <= sh[i - 1].level || sh[i].sites <= sh[i - 1].sites)
+      errors.push(`array.siteThresholds[${i}] 的 level 与 sites 都要大于上一项`);
+  }
+  if (sh[sh.length - 1]?.sites !== ar.sites.length) errors.push("array.siteThresholds 的末档要开放全部聚灵位");
   if (th[0]?.level !== 1) errors.push("array.capThresholds[0].level 必须为 1");
   for (let i = 1; i < th.length; i++) {
     if (th[i].level <= th[i - 1].level || th[i].cap <= th[i - 1].cap)
       errors.push(`array.capThresholds[${i}] 的 level 与 cap 都要大于上一项`);
   }
   if (th[th.length - 1].cap > ar.sites.length) errors.push("array.capThresholds 的上限不能超过位点数");
+  for (const t of th) {
+    const opened = sh.reduce((n, s) => (t.level >= s.level ? s.sites : n), 0);
+    if (t.cap > opened) errors.push("array.capThresholds 的上限不能超过同级可用聚灵位数");
+  }
   const checkCurve = (points: [number, number][], cap: number, path: string) => {
     if (points[0]?.[0] !== 0 || points[0]?.[1] !== 0) errors.push(`${path} 要从 [0, 0] 开始`);
     for (let i = 1; i < points.length; i++) {

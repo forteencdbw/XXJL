@@ -1,5 +1,6 @@
 // 二级页面：营造（雅座扩建、起楼、灶台、门幡）及其购买。
 import { playSfx } from "../../audio";
+import { arraySiteCount } from "../../array";
 import { DISHES, FLOOR_UNLOCKS, INGREDIENT_BY_ID, MAX_FLOORS, adjustIngredient, getSignUpgradeCost, getStoveSpeedFactor, getStoveUpgradeCost, getTotalBoothCount, getUpgradeCost, pickRewardIngredient } from "../../logic";
 import { StoneText } from "../stoneText";
 import type { TavernScene } from "../TavernScene";
@@ -150,6 +151,9 @@ export class BuildOverlayMethods {
     }
     this.coins -= cost;
     this.displayedCoins = this.coins;
+    // 解锁会改变受益位与倍率，先按旧倍率结清升级这一刻之前的修为
+    this.settleAllCultivation();
+    const opened = arraySiteCount(this.level + 1) - arraySiteCount(this.level);
     this.level += 1;
     this.syncBooths();
     this.drawInterior(this.interiorGfx);
@@ -174,7 +178,9 @@ export class BuildOverlayMethods {
         : `酒楼扩建到 ${this.level} 级，附赠 ${bonusText}`,
     );
     this.destroyOverlay();
-    this.showEventToast(`营造升至 Lv${this.level}`, true);
+    this.showEventToast(`营造升至 Lv${this.level}${opened ? ` · 新开 ${opened} 个聚灵位` : ""}`, true);
+    // handler 随后重建营造页（depth 100），飘字要盖在它上面才看得见
+    this.eventToast?.setDepth(150);
   }
 
   upgradeStove(this: TavernScene) {
