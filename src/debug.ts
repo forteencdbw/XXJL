@@ -4,6 +4,7 @@ import { StoneText } from "./scene/stoneText";
 /** 只在开发环境挂载的调试面板。生产构建通过动态 import 整块剔除。 */
 export interface DebugActions {
   addCoins: (n: number) => void;
+  addJade: (n: number) => void;
   /** 营业中把倒计时拨到 0。 */
   skipDay: () => void;
   /** 在本机时间 / 正午 / 子夜之间切换装饰时钟。 */
@@ -27,6 +28,7 @@ export function setupDebug(scene: Phaser.Scene, actions: DebugActions) {
     // 跳过与倍速点完就收起面板，直接看结果
     const items: { label: string; run: () => void }[] = [
       { label: "+1000 灵石", run: () => actions.addCoins(1000) },
+      { label: "+100 仙玉", run: () => actions.addJade(100) },
       { label: "修炼中的人 +24 小时", run: () => (actions.skipCultivation(24), close()) },
       { label: "跳到打烊（营业中）", run: () => (actions.skipDay(), close()) },
       { label: "切换现实时刻（本机/正午/子夜）", run: () => (actions.toggleClock(), close()) },

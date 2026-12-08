@@ -380,6 +380,10 @@ export class TavernScene extends Phaser.Scene {
             this.coins += n;
             this.refreshHud();
           },
+          addJade: (n) => {
+            this.jade += n;
+            this.refreshHud();
+          },
           skipDay: () => {
             if (this.session !== "running") return this.showHint("只有营业中才能跳到打烊");
             // 把结束时刻拨到此刻：下一次 tick 按满额结算
