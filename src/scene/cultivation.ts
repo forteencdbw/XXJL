@@ -60,6 +60,7 @@ export class CultivationMethods {
     const gainers = this.workforce().filter((e) => this.gainsCultivation(e));
     const before = new Map(gainers.map((e) => [e.id, stageName(e.cult)]));
     this.settleAllCultivation();
+    this.syncArraySeats();
     // 小层自动升层：轻量提示（修为页开着就飘一行），都写进见闻录
     for (const e of gainers) {
       const name = stageName(e.cult);

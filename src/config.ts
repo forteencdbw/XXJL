@@ -48,7 +48,7 @@ export const GAME = {
   /**
    * 主线任务：按数组顺序线性解锁，同一时刻只有一个当前任务。
    * objective.kind 见 src/tasks.ts 的 TaskGoalKind；target 为目标值。
-   * reward 可给灵石、仙玉与指定食材。
+   * reward 可给灵石、仙玉、指定食材、丹药与一件形状件。
    */
   tasks: [
     {
@@ -70,14 +70,14 @@ export const GAME = {
       title: "第一单",
       desc: "客人入座后，掌勺做菜、跑堂传菜，吃完结账就算服务一位。",
       objective: { kind: "serve", text: "服务客人", target: 1 },
-      reward: { coins: 10, ingredients: { lingshu: 2 }, pills: { yinqi: 1 } },
+      reward: { coins: 10, ingredients: { lingshu: 2 }, pills: { yinqi: 1 }, arrayItem: "ding" },
     },
     {
       id: "yinqi",
       title: "引气入体",
       desc: "掌柜的修为随时间自己涨。去【修炼】→「修为」看掌柜：引气修满后，服引气丹闭关突破，踏入炼气。",
       objective: { kind: "realm", text: "掌柜突破至炼气", target: 1 },
-      reward: { coins: 10, pills: { zhuji: 1, humai: 1 } },
+      reward: { coins: 10, pills: { zhuji: 1, humai: 1 }, arrayItem: "yun" },
     },
     {
       id: "gather_food",
@@ -98,7 +98,7 @@ export const GAME = {
       title: "添人手",
       desc: "【伙计】页点招聘，雇一位伙计；工资每天结算，别雇太多。",
       objective: { kind: "hire", text: "雇一位伙计", target: 1 },
-      reward: { coins: 15 },
+      reward: { coins: 15, arrayItem: "cushion" },
     },
     {
       id: "assign_jobs",
@@ -112,21 +112,21 @@ export const GAME = {
       title: "升堂",
       desc: "在【营造】里把酒楼扩建到 Lv2：多一张雅座、解锁新菜。",
       objective: { kind: "level", text: "酒楼升到 Lv2", target: 2 },
-      reward: { coins: 20 },
+      reward: { coins: 20, arrayItem: "shu" },
     },
     {
       id: "finish_session",
       title: "收摊",
       desc: "开张后等营业结束（或花仙玉加速），回店里看结算单，收益会自动入账。",
       objective: { kind: "session_done", text: "完成一次营业", target: 1 },
-      reward: { coins: 15, ingredients: { zhulu: 1 } },
+      reward: { coins: 15, ingredients: { zhulu: 1 }, arrayItem: "zhu" },
     },
     {
       id: "floor_two",
       title: "起楼",
       desc: "先把酒楼升到 Lv3，再在【营造】里起二楼，楼上也能坐客。",
       objective: { kind: "floors", text: "建成二楼", target: 1 },
-      reward: { coins: 30, jade: 1 },
+      reward: { coins: 30, jade: 1, arrayItem: "pan" },
     },
     {
       id: "loan",
@@ -140,14 +140,14 @@ export const GAME = {
       title: "小有名气",
       desc: "服务客人会积累声望；达到 180 点，称号变成「小有名气」。",
       objective: { kind: "reputation", text: "声望达到 180", target: 180 },
-      reward: { coins: 40, jade: 1 },
+      reward: { coins: 40, jade: 1, arrayItem: "cushion" },
     },
     {
       id: "long_run",
       title: "长线经营",
       desc: "继续把酒楼升到 Lv6。主线到此暂告一段落，后续版本继续。",
       objective: { kind: "level", text: "酒楼升到 Lv6", target: 6 },
-      reward: { coins: 60, jade: 2 },
+      reward: { coins: 60, jade: 2, arrayItem: "qi" },
     },
   ],
 
@@ -544,54 +544,35 @@ export const GAME = {
     mentor: { base: 0.2, perRealm: 0.3 },
   },
 
-  /** 聚灵阵：固定位点图、聚灵物与产出曲线（ADR-0029）。坐标等表现值不在这里。 */
+  /** 聚灵阵：格子阵盘、形状件、聚灵效果与产出曲线（ADR-0031）。屏幕坐标等表现值不在这里。 */
   array: {
-    /** 聚灵位：顺序决定受益位探测顺序，element 是定性「地脉倾向」；按顺序解锁前缀 */
-    sites: [
-      { id: "s0", element: "wood" },
-      { id: "s1", element: "fire" },
-      { id: "s2", element: "earth" },
-      { id: "s3", element: "metal" },
-      { id: "s4", element: "water" },
-      { id: "s5", element: "wood" },
-      { id: "s6", element: "fire" },
-      { id: "s7", element: "earth" },
-      { id: "s8", element: "metal" },
-      { id: "s9", element: "water" },
-      { id: "s10", element: "wood" },
-      { id: "s11", element: "fire" },
-    ] as { id: string; element: RootElement }[],
-    /** 无向边 / 通灵路径：12 条环边 + 5 条弦，度数 2/3/4 不等 */
-    edges: [
-      ["s0", "s1"], ["s1", "s2"], ["s2", "s3"], ["s3", "s4"], ["s4", "s5"], ["s5", "s6"],
-      ["s6", "s7"], ["s7", "s8"], ["s8", "s9"], ["s9", "s10"], ["s10", "s11"], ["s11", "s0"],
-      ["s0", "s4"], ["s0", "s6"], ["s2", "s7"], ["s5", "s9"], ["s8", "s11"],
-    ] as [string, string][],
-    /** 聚灵物：radius 是图半径（跳数），element 与所在位点地脉相合时加成 */
-    items: [
-      { id: "zhu", name: "聚灵珠", radius: 1, power: 2, element: "fire" },
-      { id: "qi", name: "引灵旗", radius: 2, power: 1, element: "wood" },
-      { id: "ding", name: "镇脉鼎", radius: 1, power: 1.4, element: "earth" },
-    ] as { id: string; name: string; radius: number; power: number; element: RootElement }[],
-    /** 可用聚灵位数：按 sites 顺序解锁前缀，与可摆放上限共用酒楼等级档位 */
-    siteThresholds: [
-      { level: 1, sites: 3 }, { level: 3, sites: 5 }, { level: 6, sites: 8 }, { level: 10, sites: 12 },
-    ] as { level: number; sites: number }[],
-    /** 可摆放上限随酒楼等级平坦扩展，不超过同级可用聚灵位数 */
-    capThresholds: [
-      { level: 1, cap: 2 }, { level: 3, cap: 4 }, { level: 6, cap: 6 }, { level: 10, cap: 8 },
-    ] as { level: number; cap: number }[],
-    /** 改阵：一次整份摆法提交固定扣的灵石 */
-    resetCost: 8,
-    /** 每跳衰减；与地脉相合的加成；局部聚灵值上限 */
-    decay: 0.5,
-    matchBonus: 0.5,
-    localCap: 6,
-    /** 长线修为倍率曲线：横轴是局部聚灵值，纵轴是加成，末端封顶 rateCap */
-    rateCurve: [[0, 0], [1, 0.1], [3, 0.22], [6, 0.3]] as [number, number][],
+    /** 阵盘档位：随酒楼等级扩大；boardCells() 由 cols/rows 生成坐标集合，为异形盘留口子 */
+    boardThresholds: [
+      { level: 1, cols: 3, rows: 3 }, { level: 3, cols: 4, rows: 4 }, { level: 6, cols: 5, rows: 5 },
+      { level: 10, cols: 6, rows: 6 }, { level: 15, cols: 8, rows: 7 },
+    ] as { level: number; cols: number; rows: number }[],
+    /** 形状件定义：cells 是相对锚点的格子，rotation 按 90° 四向旋转；effect 决定折叠增量 */
+    pieces: [
+      { id: "cushion", name: "蒲垫", cells: [[0, 0]], element: "earth", effect: "none", power: 0 },
+      { id: "zhu", name: "聚灵珠", cells: [[0, 0]], element: "fire", effect: "flat", power: 2 },
+      { id: "qi", name: "引灵旗", cells: [[0, 0], [1, 0]], element: "wood", effect: "adjacent", power: 1 },
+      { id: "ding", name: "镇脉鼎", cells: [[0, 0], [1, 0], [2, 0]], element: "earth", effect: "occupied", power: 0.2 },
+      { id: "yun", name: "云纹", cells: [[0, 0], [1, 0], [0, 1], [1, 1]], element: "water", effect: "affinity", power: 1.5 },
+      { id: "shu", name: "灵枢", cells: [[0, 0], [1, 0], [2, 0], [2, 1], [2, 2]], element: "metal", effect: "seatEdge", power: 1.5 },
+      { id: "pan", name: "星盘", cells: [[1, 0], [0, 1], [1, 1], [2, 1], [1, 2]], element: "wood", effect: "variety", power: 1 },
+    ] as {
+      id: string; name: string; cells: [number, number][]; element: RootElement;
+      effect: "none" | "flat" | "adjacent" | "occupied" | "affinity" | "seatEdge" | "variety"; power: number;
+    }[],
+    /** 开局赠送的独立件：1 个蒲垫 + 2 件基础形状 */
+    startPieces: ["cushion", "zhu", "qi"],
+    /** 折叠起点 */
+    base: 0,
+    /** 修炼倍率曲线：横轴是聚灵总值，纵轴是加成，末端封顶 rateCap */
+    rateCurve: [[0, 0], [4, 0.1], [12, 0.22], [24, 0.3]] as [number, number][],
     rateCap: 0.3,
-    /** 地利曲线：只取瓶颈角色受益位的局部值，末端封顶 geoCap */
-    geoCurve: [[0, 0], [1, 0.04], [3, 0.09], [6, 0.12]] as [number, number][],
+    /** 地利曲线：同源总值，末端封顶 geoCap；十成校验仍不含地利 */
+    geoCurve: [[0, 0], [4, 0.04], [12, 0.09], [24, 0.12]] as [number, number][],
     geoCap: 0.12,
   },
 
@@ -758,55 +739,27 @@ export function validateConfig(cfg: GameConfig): string[] {
   if (cfg.tavern.floorPatienceMultipliers.length < 3) errors.push("tavern.floorPatienceMultipliers 需要 3 项（1F/2F/3F）");
   const ar = cfg.array;
   const wordTable = new Set(["metal", "wood", "water", "fire", "earth"]);
-  const siteIds = new Set(ar.sites.map((s) => s.id));
-  if (siteIds.size !== ar.sites.length) errors.push("array.sites 里有重复的 id");
-  if (new Set(ar.sites.map((s) => s.element)).size < 2) errors.push("array.sites 至少要有两种地脉倾向");
-  ar.sites.forEach((s, i) => {
-    if (!wordTable.has(s.element)) errors.push(`array.sites[${i}] 的五行「${s.element}」不认识`);
+  const effects = new Set(["none", "flat", "adjacent", "occupied", "affinity", "seatEdge", "variety"]);
+  const pieceIds = new Set(ar.pieces.map((p) => p.id));
+  if (pieceIds.size !== ar.pieces.length) errors.push("array.pieces 里有重复的 id");
+  if (!pieceIds.has("cushion")) errors.push("array.pieces 要有蒲垫（cushion）");
+  ar.pieces.forEach((p, i) => {
+    if (!p.cells.length) errors.push(`array.pieces[${i}] 至少要占一格`);
+    if (new Set(p.cells.map(([x, y]) => `${x},${y}`)).size !== p.cells.length) errors.push(`array.pieces[${i}] 的格子不能重复`);
+    if (p.cells.some(([x, y]) => !Number.isInteger(x) || !Number.isInteger(y))) errors.push(`array.pieces[${i}] 的格子要写整数坐标`);
+    if (!wordTable.has(p.element)) errors.push(`array.pieces[${i}] 的五行「${p.element}」不认识`);
+    if (!effects.has(p.effect)) errors.push(`array.pieces[${i}] 的聚灵效果「${p.effect}」不认识`);
+    if (p.effect !== "none" && !(p.power > 0)) errors.push(`array.pieces[${i}] 的 power 要大于 0`);
   });
-  const itemIds = new Set(ar.items.map((it) => it.id));
-  if (itemIds.size !== ar.items.length) errors.push("array.items 里有重复的 id");
-  ar.items.forEach((it, i) => {
-    if (!Number.isInteger(it.radius) || it.radius < 1 || it.radius > ar.sites.length)
-      errors.push(`array.items[${i}] 的 radius 要在 1 到位点数之间`);
-    if (!(it.power > 0)) errors.push(`array.items[${i}] 的 power 要大于 0`);
-    if (!wordTable.has(it.element)) errors.push(`array.items[${i}] 的五行「${it.element}」不认识`);
-  });
-  const edgeKeys = new Set<string>();
-  const degrees = new Map<string, number>();
-  ar.edges.forEach(([a, b], i) => {
-    if (!siteIds.has(a) || !siteIds.has(b)) errors.push(`array.edges[${i}] 引用了不存在的聚灵位`);
-    else {
-      if (a === b) errors.push(`array.edges[${i}] 不能有自环`);
-      const key = a < b ? `${a}|${b}` : `${b}|${a}`;
-      if (edgeKeys.has(key)) errors.push(`array.edges[${i}] 是重复的边`);
-      edgeKeys.add(key);
-      degrees.set(a, (degrees.get(a) ?? 0) + 1);
-      degrees.set(b, (degrees.get(b) ?? 0) + 1);
-    }
-  });
-  if (new Set(degrees.values()).size < 2) errors.push("array.edges 的度数不能全等");
-  if (!(ar.decay > 0 && ar.decay <= 1)) errors.push("array.decay 要在 0 到 1 之间");
-  if (!(ar.localCap > 0)) errors.push("array.localCap 要大于 0");
-  if (!(ar.resetCost > 0)) errors.push("array.resetCost 要大于 0");
-  const th = ar.capThresholds;
-  const sh = ar.siteThresholds;
-  if (sh[0]?.level !== 1) errors.push("array.siteThresholds[0].level 必须为 1");
-  for (let i = 1; i < sh.length; i++) {
-    if (sh[i].level <= sh[i - 1].level || sh[i].sites <= sh[i - 1].sites)
-      errors.push(`array.siteThresholds[${i}] 的 level 与 sites 都要大于上一项`);
+  if (ar.startPieces.some((id) => !pieceIds.has(id))) errors.push("array.startPieces 引用了不存在的形状件");
+  if (!ar.startPieces.includes("cushion")) errors.push("array.startPieces 至少要给一个蒲垫");
+  const bt = ar.boardThresholds;
+  if (bt[0]?.level !== 1) errors.push("array.boardThresholds[0].level 必须为 1");
+  for (let i = 1; i < bt.length; i++) {
+    if (bt[i].level <= bt[i - 1].level || bt[i].cols < bt[i - 1].cols || bt[i].rows < bt[i - 1].rows || bt[i].cols === bt[i - 1].cols)
+      errors.push(`array.boardThresholds[${i}] 的 level 与 cols 都要递增、rows 不能缩小`);
   }
-  if (sh[sh.length - 1]?.sites !== ar.sites.length) errors.push("array.siteThresholds 的末档要开放全部聚灵位");
-  if (th[0]?.level !== 1) errors.push("array.capThresholds[0].level 必须为 1");
-  for (let i = 1; i < th.length; i++) {
-    if (th[i].level <= th[i - 1].level || th[i].cap <= th[i - 1].cap)
-      errors.push(`array.capThresholds[${i}] 的 level 与 cap 都要大于上一项`);
-  }
-  if (th[th.length - 1].cap > ar.sites.length) errors.push("array.capThresholds 的上限不能超过位点数");
-  for (const t of th) {
-    const opened = sh.reduce((n, s) => (t.level >= s.level ? s.sites : n), 0);
-    if (t.cap > opened) errors.push("array.capThresholds 的上限不能超过同级可用聚灵位数");
-  }
+  if (bt[bt.length - 1]?.cols !== 8 || bt[bt.length - 1]?.rows !== 7) errors.push("array.boardThresholds 的末档要是 8×7");
   const checkCurve = (points: [number, number][], cap: number, path: string) => {
     if (points[0]?.[0] !== 0 || points[0]?.[1] !== 0) errors.push(`${path} 要从 [0, 0] 开始`);
     for (let i = 1; i < points.length; i++) {
@@ -823,5 +776,8 @@ export function validateConfig(cfg: GameConfig): string[] {
   checkCurve(ar.rateCurve, ar.rateCap, "array.rateCurve");
   checkCurve(ar.geoCurve, ar.geoCap, "array.geoCurve");
   if (ar.geoCap > 1) errors.push("array.geoCap 不能大于 1");
+  for (const t of cfg.tasks as { id: string; reward: { arrayItem?: string } }[]) {
+    if (t.reward.arrayItem && !pieceIds.has(t.reward.arrayItem)) errors.push(`tasks「${t.id}」奖励引用了不存在的形状件`);
+  }
   return errors;
 }

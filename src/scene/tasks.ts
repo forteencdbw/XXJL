@@ -4,6 +4,7 @@ import { playSfx } from "../audio";
 import { adjustIngredient, INGREDIENT_BY_ID } from "../logic";
 import { PILL_NAMES } from "../cultivation";
 import { TASK_BY_ID, TASKS, activeTask, advanceTask, claimTask, isTaskReady, syncTaskState } from "../tasks";
+import { grantArrayPiece, pieceDefs } from "../array";
 import type { TaskActionKind, TaskReward, TaskStateKind } from "../tasks";
 import { XIAN_FONT } from "./constants";
 import { StoneText } from "./stoneText";
@@ -44,6 +45,7 @@ export class TaskMethods {
       parts.push(`${INGREDIENT_BY_ID[id]?.name ?? id}×${amount}`);
     }
     for (const [id, amount] of Object.entries(reward.pills ?? {})) parts.push(`${PILL_NAMES[id] ?? id}×${amount}`);
+    if (reward.arrayItem) parts.push(`聚灵阵「${pieceDefs.find((p) => p.id === reward.arrayItem)?.name ?? reward.arrayItem}」`);
     return parts.length ? parts.join(" · ") : "无";
   }
 
@@ -57,6 +59,7 @@ export class TaskMethods {
       this.inventory = adjustIngredient(this.inventory, id, amount);
     }
     for (const [id, amount] of Object.entries(reward.pills ?? {})) this.pills[id] = (this.pills[id] ?? 0) + amount;
+    if (reward.arrayItem) this.arrayState = grantArrayPiece(this.arrayState, reward.arrayItem);
   }
 
   /** 领取当前任务奖励，切到下一条并落盘。 */

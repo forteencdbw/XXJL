@@ -21,37 +21,27 @@ describe("validateConfig", () => {
     expect(errors).toContain("staff.workLines.cook 不能为空");
   });
 
-  it("聚灵阵图、五行、容量与曲线填错时指出具体项", () => {
+  it("聚灵阵形状件、阵盘档位与曲线填错时指出具体项", () => {
     const bad = structuredClone(GAME);
-    bad.array.edges[0] = ["s0", "nope"];
-    bad.array.edges[1] = ["s0", "s0"];
-    bad.array.sites[0].element = "lightning" as never;
-    bad.array.sites[1].id = "s0";
-    bad.array.capThresholds[3].cap = 99;
-    bad.array.items[0].radius = 0;
+    bad.array.pieces[0].effect = "nope" as never;
+    bad.array.pieces[1].cells = [[0, 0], [0, 0]];
+    bad.array.pieces[2].power = 0;
+    bad.array.boardThresholds[1].cols = 2;
+    bad.array.startPieces = ["nope"];
+    (bad.tasks[0].reward as { arrayItem?: string }).arrayItem = "nope";
     const errors = validateConfig(bad).join("\n");
-    expect(errors).toContain("array.edges[0] 引用了不存在的聚灵位");
-    expect(errors).toContain("array.edges[1] 不能有自环");
-    expect(errors).toContain("五行「lightning」不认识");
-    expect(errors).toContain("array.sites 里有重复的 id");
-    expect(errors).toContain("array.capThresholds 的上限不能超过位点数");
-    expect(errors).toContain("array.items[0] 的 radius");
+    expect(errors).toContain("array.pieces[0] 的聚灵效果「nope」不认识");
+    expect(errors).toContain("array.pieces[1] 的格子不能重复");
+    expect(errors).toContain("array.pieces[2] 的 power 要大于 0");
+    expect(errors).toContain("array.boardThresholds[1]");
+    expect(errors).toContain("array.startPieces 引用了不存在的形状件");
+    expect(errors).toContain("tasks「assign_shopkeeper」奖励引用了不存在的形状件");
     const curve = structuredClone(GAME);
     curve.array.geoCurve[1][1] = 0.01;
     expect(validateConfig(curve).join("\n")).toContain("边际递减");
-  });
-
-  it("可用聚灵位阈值填错时指出具体项", () => {
-    const bad = structuredClone(GAME);
-    bad.array.siteThresholds[1].sites = 2;
-    expect(validateConfig(bad).join("\n")).toContain("array.siteThresholds[1] 的 level 与 sites 都要大于上一项");
-    const partial = structuredClone(GAME);
-    partial.array.siteThresholds[3].sites = 11;
-    expect(validateConfig(partial).join("\n")).toContain("array.siteThresholds 的末档要开放全部聚灵位");
-    const cap = structuredClone(GAME);
-    cap.array.siteThresholds[3].sites = 9;
-    cap.array.capThresholds[3].cap = 10;
-    expect(validateConfig(cap).join("\n")).toContain("array.capThresholds 的上限不能超过同级可用聚灵位数");
+    const final = structuredClone(GAME);
+    final.array.boardThresholds[4].cols = 7;
+    expect(validateConfig(final).join("\n")).toContain("array.boardThresholds 的末档要是 8×7");
   });
 
   it("十成校验不依赖地利，也不因地利放松", () => {

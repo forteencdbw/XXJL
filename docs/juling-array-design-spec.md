@@ -1,6 +1,8 @@
 # 聚灵阵设计决策规格
 
-状态：已定稿，第一版已实现；位点解锁与说明按 [ADR-0030](../adr/0030-juling-array-progressive-unlock.md) 调整。本文是索引与交接，不存放决议细节；每条规则的完整口径只在 [聚灵阵设计决策规格](https://github.com/forteencdbw/XXJL/issues/6) 的 `Decisions so far` 所链接的结案票里。本文不写具体数值、UI、存档结构或代码。
+> **已废弃**：本规格描述的是固定位点图 / 按受益位分别倍率的第一版，已被 [ADR-0031 格子拼放](adr/0031-juling-array-grid-packing.md) 整体取代。下文保留作 6 张结案票的历史索引，不再代表当前口径；连线 / 图半径 / 可达子图形式留给后续经脉养成。
+
+状态：曾已定稿，第一版已实现；位点解锁与说明按 [ADR-0030](adr/0030-juling-array-progressive-unlock.md) 调整，最终被 ADR-0031 取代。本文是索引与交接，不存放决议细节；每条规则的完整口径只在 [聚灵阵设计决策规格](https://github.com/forteencdbw/XXJL/issues/6) 的 `Decisions so far` 所链接的结案票里。本文不写具体数值、UI、存档结构或代码。
 
 ## 术语
 

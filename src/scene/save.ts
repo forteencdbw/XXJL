@@ -1,6 +1,7 @@
 // 存档在场景这一侧：把场景状态打包成存档、把存档赋回场景、读写 localStorage。
 // 新档默认值与读档清洗在 src/save.ts（纯逻辑，有单测）。
 import { newSave, parseSave, SAVE_VERSION } from "../save";
+import { startingArrayState } from "../array";
 import type { SaveData, SessionSnapshot } from "../save";
 import { GAME } from "../config";
 import { spreadSchedule } from "../logic";
@@ -41,7 +42,7 @@ export class SaveMethods {
       lastGiftDate: this.lastGiftDate,
       giftStreak: this.giftStreak,
       floorsBuilt: this.floorsBuilt,
-      array: { ...this.arrayLayout },
+      array: { pieces: this.arrayState.pieces.map((p) => ({ ...p, cell: p.cell ? { ...p.cell } : null })) },
       // 营业中与待结算都落盘：关页不能丢掉这一局（ADR-0026）
       session: this.session === "idle" ? undefined : this.sessionSnapshot(),
     };
@@ -104,8 +105,7 @@ export class SaveMethods {
     this.lastGiftDate = data.lastGiftDate;
     this.giftStreak = data.giftStreak;
     this.floorsBuilt = data.floorsBuilt;
-    this.arrayLayout = data.array ?? {};
-    this.arrayDraft = { ...this.arrayLayout };
+    this.arrayState = data.array ?? startingArrayState();
     this.restoreInterruptedSession(data.session);
   }
 
@@ -157,12 +157,15 @@ export class SaveMethods {
   /** 读档并赋回场景；没有存档、损坏或版本不符时按新档开局。返回是否读到了有效存档。 */
   loadSave(this: TavernScene): boolean {
     let data: SaveData | null = null;
+    let raw: string | null = null;
     try {
-      const raw = localStorage.getItem(SAVE_KEY);
+      raw = localStorage.getItem(SAVE_KEY);
       data = raw ? parseSave(JSON.parse(raw)) : null;
     } catch {
       data = null;
     }
+    // v8 及更早的存档结构不兼容，明确提示而不是静默丢进度
+    this.oldSaveRejected = !!raw && data === null;
     this.applySave(data ?? newSave());
     return data !== null;
   }

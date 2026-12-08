@@ -15,12 +15,12 @@ import {
 } from "./logic";
 import type { Employee, GatherAssignment, IngredientStock, MenuPortion, MetaStats, RootElement } from "./logic";
 import { PILL_NAMES } from "./cultivation";
-import { arrayCap, sanitizeArrayLayout } from "./array";
-import type { ArrayLayout } from "./array";
+import { sanitizeArrayState, startingArrayState } from "./array";
+import type { ArrayState } from "./array";
 import { newTaskState, sanitizeTaskState } from "./tasks";
 import type { TaskState } from "./tasks";
 
-export const SAVE_VERSION = 8;
+export const SAVE_VERSION = 9;
 
 function sanitizeSession(raw: unknown): SessionSnapshot | undefined {
   const s = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : null;
@@ -171,8 +171,8 @@ export interface SaveData {
   lastGiftDate?: string;
   giftStreak: number;
   floorsBuilt: number;
-  /** 聚灵阵布局：聚灵位 id → 聚灵物 id；缺字段按空阵清洗。 */
-  array?: ArrayLayout;
+  /** 聚灵阵：持有的独立形状件、摆放坐标/旋转与蒲垫指派；缺字段按开局赠件清洗。 */
+  array?: ArrayState;
 }
 
 /** 新档要从上一份继承的东西：荒废旧档重开时保留仙缘、掌柜本人、账簿与利是记录；全新存档都不传。 */
@@ -221,6 +221,7 @@ export function newSave(carry: SaveCarry = {}): SaveData {
     lastGiftDate: carry.lastGiftDate,
     giftStreak: carry.giftStreak ?? 0,
     floorsBuilt: 0,
+    array: startingArrayState(),
   };
 }
 
@@ -362,6 +363,6 @@ export function parseSave(raw: unknown): SaveData | null {
         : undefined,
     giftStreak: count(data.giftStreak),
     floorsBuilt: Math.min(getMaxFloorsBuilt(level), count(data.floorsBuilt)),
-    ...(rec(data.array) ? { array: sanitizeArrayLayout(data.array, arrayCap(level), level) } : {}),
+    array: sanitizeArrayState(data.array, level, staffIds),
   };
 }

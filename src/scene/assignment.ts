@@ -78,6 +78,7 @@ export class AssignmentMethods {
     const run = () => {
       this.settleAllCultivation();
       e.assignment = target;
+      this.syncArraySeats();
       const rt = this.staffRt.get(e.id);
       if (rt) {
         rt.task = null;

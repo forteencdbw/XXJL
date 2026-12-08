@@ -29,6 +29,8 @@ export interface TaskReward {
   ingredients?: Record<string, number>;
   /** 丹药 id → 颗数 */
   pills?: Record<string, number>;
+  /** 投放一件聚灵阵形状件（含蒲垫）；引用 GAME.array.pieces 的 id */
+  arrayItem?: string;
 }
 
 export interface TaskObjective {

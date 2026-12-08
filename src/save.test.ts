@@ -64,22 +64,37 @@ describe("存档编解码", () => {
     expect(old1.employees[0].look.body).toBeTypeOf("number");
   });
 
-  it("聚灵阵布局：新档与旧档没有该键，合法布局往返不变", () => {
-    expect("array" in newSave()).toBe(false);
-    expect("array" in parseSave(JSON.parse(JSON.stringify(newSave())))!).toBe(false);
+  it("聚灵阵：新档带开局赠件，合法摆放往返不变", () => {
     const s = newSave();
-    s.array = { s0: "zhu", s1: "qi" };
+    expect(s.array!.pieces.map((p) => p.defId)).toEqual(["cushion", "zhu", "qi"]);
+    expect(parseSave(JSON.parse(JSON.stringify(s)))!.array).toEqual(s.array);
+    s.array!.pieces[0] = { id: "p1", defId: "cushion", cell: { x: 0, y: 0 }, rotation: 0, employeeId: 0 };
+    s.array!.pieces[1] = { id: "p2", defId: "zhu", cell: { x: 1, y: 0 }, rotation: 0 };
     expect(parseSave(JSON.parse(JSON.stringify(s)))!.array).toEqual(s.array);
   });
 
-  it("脏布局按当前酒楼等级的容量与解锁位点清洗", () => {
+  it("脏形状件按当前阵盘与员工逐字段清洗", () => {
     const s = newSave();
-    s.array = { s0: "zhu", bogus: "qi", s1: "nope", s2: 7, s5: "qi", s10: "qi", s11: "ding" } as never;
-    expect(parseSave(JSON.parse(JSON.stringify(s)))!.array).toEqual({ s0: "zhu" });
-    s.level = 6;
-    expect(parseSave(JSON.parse(JSON.stringify(s)))!.array).toEqual({ s0: "zhu", s5: "qi" });
-    s.level = 10;
-    expect(parseSave(JSON.parse(JSON.stringify(s)))!.array).toEqual({ s0: "zhu", s5: "qi", s10: "qi", s11: "ding" });
+    s.array = {
+      pieces: [
+        { id: "p1", defId: "cushion", cell: { x: 0, y: 0 }, rotation: 0, employeeId: 0 },
+        { id: "p1", defId: "zhu", cell: { x: 1, y: 0 }, rotation: 0 },
+        { id: "p2", defId: "qi", cell: { x: 6, y: 6 }, rotation: 2 },
+        { id: "p3", defId: "nope", cell: { x: 2, y: 2 }, rotation: 0 },
+        { id: "p4", defId: "zhu", cell: { x: 0, y: 0 }, rotation: 0 },
+        { id: "p5", defId: "cushion", cell: { x: 2, y: 2 }, rotation: 0, employeeId: 999 },
+      ],
+    };
+    const read = parseSave(JSON.parse(JSON.stringify(s)))!.array!;
+    expect(read.pieces.map((p) => p.id)).toEqual(["p1", "p2", "p4", "p5"]);
+    expect(read.pieces[0].employeeId).toBe(0);
+    expect(read.pieces[1].cell).toBeNull();
+    expect(read.pieces[2].cell).toBeNull();
+    expect(read.pieces[3].employeeId).toBeUndefined();
+    s.level = 15;
+    const wide = parseSave(JSON.parse(JSON.stringify(s)))!.array!;
+    expect(wide.pieces[1].cell).toEqual({ x: 6, y: 6 }); // 8×7 盘内才摆得下
+    expect(wide.pieces[1].rotation).toBe(2);
   });
 
   it("新档原样存再读回来不变", () => {

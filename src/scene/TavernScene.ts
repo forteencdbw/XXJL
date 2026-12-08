@@ -40,7 +40,7 @@ import { WarehouseOverlayMethods } from "./overlays/warehouse";
 import { ArrayOverlayMethods } from "./overlays/array";
 import { TaskMethods } from "./tasks";
 import { ArrayMethods } from "./array";
-import type { ArrayLayout } from "../array";
+import type { ArrayState } from "../array";
 import type { StoneText } from "./stoneText";
 
 export class TavernScene extends Phaser.Scene {
@@ -99,9 +99,18 @@ export class TavernScene extends Phaser.Scene {
   mentee: number | null = null;
   /** 修为页：正在看谁的详情（null = 列表）；上次结算修为的时刻。 */
   cultivationFocus: number | null = null;
-  /** 聚灵阵：已生效的布局与页内免费预览的草稿；只有布局进读数与存档。 */
-  arrayLayout: ArrayLayout = {};
-  arrayDraft: ArrayLayout = {};
+  /** 聚灵阵：持有的独立形状件与摆放状态；落下即生效并进存档，无草稿态。 */
+  arrayState: ArrayState = { pieces: [] };
+  /** 聚灵阵页局部刷新用的容器，以及当前拖起/选中、正在指派人的件。 */
+  arrayLayer?: Phaser.GameObjects.Container;
+  arrayDynamic?: Phaser.GameObjects.Container;
+  arrayDragId: string | null = null;
+  arrayDragMoved = false;
+  arrayRefreshPending = false;
+  /** 旧版本存档被拒时给一次明确提示（v9 / LS8. 起）。 */
+  oldSaveRejected = false;
+  arraySelectedId: string | null = null;
+  arraySeatPick: string | null = null;
   cultTickAt = 0;
   cultivationOverlayLayer: Phaser.GameObjects.Container | null = null;
   /** 修为详情页里护法与护脉丹的待选项（发起闭关前）。 */
@@ -332,6 +341,7 @@ export class TavernScene extends Phaser.Scene {
     // 读档恢复到"已打烊"的一局时不要覆盖成 idle（create 里 session 默认就是 idle）
     this.positionUi(false);
     this.refreshHud();
+    if (this.oldSaveRejected) this.showEventToast("旧版本存档已作废，已重新开局", false);
     if (this.interruptedSession) {
       this.interruptedSession = false;
       this.showEventToast(

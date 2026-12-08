@@ -28,13 +28,11 @@ export const XIAN_FONT = '"KaiTi","STKaiti","Kaiti SC","Noto Serif SC",serif';
 export const USE_VECTOR_TITLE = false;
 export const CARD_W = 600;
 
-/** 聚灵阵页里 12 个聚灵位的椭圆环坐标；只是表现，位点图与五行在 config.ts。 */
-export const ARRAY_SITE_POS: Record<string, { x: number; y: number }> = Object.fromEntries(
-  GAME.array.sites.map((s, i) => {
-    const angle = -Math.PI / 2 + (i * 2 * Math.PI) / GAME.array.sites.length;
-    return [s.id, { x: 360 + 250 * Math.cos(angle), y: 470 + 220 * Math.sin(angle) }];
-  }),
-);
+/** 聚灵阵：阵格尺寸与阵盘/右侧栏起点；只是表现，坐标集合与形状定义在 config.ts / array.ts。 */
+export const ARRAY_CELL = 60;
+export const ARRAY_GRID_X = 32;
+export const ARRAY_GRID_Y = 220;
+export const ARRAY_SIDE_X = 536;
 
 export const CAMERA_OPEN_X = 60;
 export const CAMERA_CLOSED_X = -2000;
