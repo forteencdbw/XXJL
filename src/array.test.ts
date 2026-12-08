@@ -15,7 +15,7 @@ const power = (id: string) => pieceDefs.find((p) => p.id === id)!.power;
 
 describe("聚灵阵：阵盘与形状件", () => {
   it("阵盘随酒楼等级扩大，坐标集合从 (0,0) 起且固定不重排", () => {
-    expect([1, 3, 6, 10, 15, 99].map((l) => boardCells(l).length)).toEqual([9, 16, 25, 36, 56, 56]);
+    expect([1, 3, 6, 10, 15, 99].map((l) => boardCells(l).length)).toEqual([4, 16, 25, 36, 56, 56]);
     expect(boardCells(1)[0]).toEqual({ x: 0, y: 0 });
     expect(boardCells(15)).toContainEqual({ x: 7, y: 6 });
   });
@@ -36,7 +36,7 @@ describe("聚灵阵：阵盘与形状件", () => {
       at("p1", "zhu", 0, 0), at("p2", "qi", 2, 0, 1),
       { id: "p3", defId: "zhu", cell: null, rotation: 0 },
     );
-    expect(canPlace(s, "p3", { x: 2, y: 2 }, 0, 1)).toBe(true); // 3×3 内
+    expect(canPlace(s, "p3", { x: 1, y: 1 }, 0, 1)).toBe(true); // 2×2 内
     expect(canPlace(s, "p3", { x: 3, y: 0 }, 0, 1)).toBe(false); // 越界
     expect(canPlace(s, "p3", { x: 0, y: 0 }, 0, 1)).toBe(false); // 压到 zhu
     expect(canPlace(s, "p3", { x: 2, y: 2 }, 0, 15)).toBe(true);

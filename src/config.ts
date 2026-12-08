@@ -546,9 +546,9 @@ export const GAME = {
 
   /** 聚灵阵：格子阵盘、形状件、聚灵效果与产出曲线（ADR-0031）。屏幕坐标等表现值不在这里。 */
   array: {
-    /** 阵盘档位：随酒楼等级扩大；boardCells() 由 cols/rows 生成坐标集合，为异形盘留口子 */
+    /** 阵盘档位：随酒楼等级扩大；每档格子数 = cols×rows，boardCells() 由它生成坐标集合，为异形盘留口子 */
     boardThresholds: [
-      { level: 1, cols: 3, rows: 3 }, { level: 3, cols: 4, rows: 4 }, { level: 6, cols: 5, rows: 5 },
+      { level: 1, cols: 2, rows: 2 }, { level: 3, cols: 4, rows: 4 }, { level: 6, cols: 5, rows: 5 },
       { level: 10, cols: 6, rows: 6 }, { level: 15, cols: 8, rows: 7 },
     ] as { level: number; cols: number; rows: number }[],
     /** 形状件定义：cells 是相对锚点的格子，rotation 按 90° 四向旋转；effect 决定折叠增量 */
