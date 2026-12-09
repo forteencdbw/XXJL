@@ -114,13 +114,16 @@ export class InfoOverlayMethods {
 
   }
 
+  /** 存档弹窗的关闭动作：「关闭」按钮、点遮罩与 ESC 共用。 */
+  closeSaveDialog(this: TavernScene) {
+    document.getElementById("save-dialog")?.remove();
+  }
+
   /** 导出/导入存档。用浏览器原生输入框承载长文本（Phaser 没有文本输入控件）。 */
   openSaveDialog(this: TavernScene, mode: "export" | "import") {
-    document.getElementById("save-dialog")?.remove();
+    this.closeSaveDialog();
     const overlay = document.createElement("div");
-    const close = () => {
-      overlay.remove();
-    };
+    const close = () => this.closeSaveDialog();
     overlay.id = "save-dialog";
     overlay.style.cssText =
       "position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,.82);display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;font-family:system-ui,sans-serif;";

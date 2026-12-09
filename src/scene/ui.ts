@@ -278,12 +278,12 @@ export class UiMethods {
   }
 
   /** 子系统页左上角的返回箭头：热区比字形大，方便手指点。 */
-  addOverlayClose(this: TavernScene, layer: Phaser.GameObjects.Container, onClose = () => this.destroyOverlay()) {
+  addOverlayClose(this: TavernScene, layer: Phaser.GameObjects.Container) {
     const arrow = this.add
       .text(40, 58, "←", { fontSize: "36px", color: "#ffe6a8", fontFamily: XIAN_FONT })
       .setInteractive({ useHandCursor: true });
     this.expandHitArea(arrow, 14);
-    layer.add(arrow.on("pointerup", onClose));
+    layer.add(arrow.on("pointerup", () => this.overlayOnClose?.()));
   }
 
   /** 定宽底栏按钮：外框固定、文字居中，四格刚好占满一屏。 */
@@ -472,6 +472,47 @@ export class UiMethods {
     this.assignmentOverlayLayer = undefined;
     this.overlay?.destroy(true);
     this.overlay = null;
+    this.overlayOnClose = undefined;
+  }
+
+  /** ESC 只关最上面的一层：按现有状态字段判断，复用各层自己的关闭动作。 */
+  bindEscapeKey(this: TavernScene) {
+    this.input.keyboard?.on("keydown-ESC", (event: KeyboardEvent) => {
+      if (event.repeat) return;
+      if (document.getElementById("save-dialog")) {
+        this.closeSaveDialog();
+        return;
+      }
+      if (this.debugClose) {
+        this.debugClose();
+        return;
+      }
+      // shortcut: confirmLayer 是单槽，弹窗不能叠弹窗；要支持多层模态时再引入页面栈
+      if (this.confirmLayer) {
+        this.dismissConfirm();
+        return;
+      }
+      if (this.arraySeatPick) {
+        this.arraySeatPick = null;
+        this.refreshArrayOverlay();
+        return;
+      }
+      if (this.focusing) {
+        this.returnFromFocus();
+        return;
+      }
+      if (this.settling) {
+        this.stopCelebration();
+        this.enterHome();
+        return;
+      }
+      if (this.view === "menu") {
+        playSfx("click");
+        this.enterBusinessView();
+        return;
+      }
+      this.overlayOnClose?.();
+    });
   }
 
   /**
@@ -484,7 +525,8 @@ export class UiMethods {
     const layer = this.add.container(cam.scrollX, cam.scrollY).setDepth(100);
     layer.add(this.add.rectangle(0, 0, SCREEN_W, SCREEN_H, 0x000000, 0.97).setOrigin(0, 0).setInteractive());
     layer.add(this.add.text(110, 58, title, { fontSize: "36px", color: "#ffe6a8", fontFamily: XIAN_FONT }));
-    this.addOverlayClose(layer, onClose);
+    this.overlayOnClose = onClose ?? (() => this.destroyOverlay());
+    this.addOverlayClose(layer);
     this.overlay = layer;
     return layer;
   }

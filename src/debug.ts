@@ -1,5 +1,6 @@
 import Phaser from "phaser";
 import { StoneText } from "./scene/stoneText";
+import type { TavernScene } from "./scene/TavernScene";
 
 /** 只在开发环境挂载的调试面板。生产构建通过动态 import 整块剔除。 */
 export interface DebugActions {
@@ -16,7 +17,7 @@ export interface DebugActions {
   skipCultivation: (hours: number) => void;
 }
 
-export function setupDebug(scene: Phaser.Scene, actions: DebugActions) {
+export function setupDebug(scene: TavernScene, actions: DebugActions) {
   let panel: Phaser.GameObjects.Container | null = null;
 
   const build = () => {
@@ -53,10 +54,14 @@ export function setupDebug(scene: Phaser.Scene, actions: DebugActions) {
   const close = () => {
     panel?.destroy(true);
     panel = null;
+    scene.debugClose = undefined;
   };
 
   scene.input.keyboard?.on("keydown-P", () => {
     if (panel) close();
-    else panel = build();
+    else {
+      panel = build();
+      scene.debugClose = close;
+    }
   });
 }

@@ -271,6 +271,10 @@ export class TavernScene extends Phaser.Scene {
   lastAutosaveAt = 0;
 
   overlay: Phaser.GameObjects.Container | null = null;
+  /** 当前子系统页返回箭头与 ESC 共用的关闭动作；destroyOverlay 时清空。 */
+  overlayOnClose?: () => void;
+  /** DEV 调试面板的关闭钩子，ESC 分发器优先检查。 */
+  debugClose?: () => void;
   /** 结算面板显示中：产线已停，但视图仍停在营业视角，等玩家点「打烊」再过渡。 */
   settling = false;
   /** 视图过渡中，防止重复触发。 */
@@ -337,6 +341,7 @@ export class TavernScene extends Phaser.Scene {
     this.setGender(this.playerGender);
     this.refreshPlayerAura();
     this.bindCameraDrag();
+    this.bindEscapeKey();
     this.view = "home";
     // 读档恢复到"已打烊"的一局时不要覆盖成 idle（create 里 session 默认就是 idle）
     this.positionUi(false);
