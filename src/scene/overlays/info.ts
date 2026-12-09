@@ -10,7 +10,7 @@ import type { TavernScene } from "../TavernScene";
 export class InfoOverlayMethods {
   /** 玩法说明：新档第一次进门自动弹出，也可随时从「玩法」按钮打开。 */
   showHelp(this: TavernScene) {
-    const layer = this.openSubsystemPage("灵膳楼 · 掌柜须知", "知道了，去营生");
+    const layer = this.openSubsystemPage("灵膳楼 · 掌柜须知");
     layer.add(
       this.add.text(40, 142, "你是被逐出师门的散修，带着一口旧锅，在青云镇外支起「灵膳楼」。", {
         fontSize: "17px",

@@ -242,7 +242,7 @@ export class GatheringOverlayMethods {
       this.buildGatheringOverlay();
       return;
     }
-    const layer = this.openSubsystemPage(spot.name, "返回", () => {
+    const layer = this.openSubsystemPage(spot.name, () => {
       playSfx("click");
       this.gatheringSpot = null;
       this.buildGatheringOverlay();

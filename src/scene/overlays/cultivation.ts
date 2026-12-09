@@ -50,7 +50,7 @@ export class CultivationOverlayMethods {
     this.staffMasks = [];
     const focus = this.employeeById(this.cultivationFocus);
     const layer = focus
-      ? this.openSubsystemPage(focus.name, "返回", () => {
+      ? this.openSubsystemPage(focus.name, () => {
           this.cultivationFocus = null;
           this.cultGuardians = [];
           this.cultMeridianPills = 0;

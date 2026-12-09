@@ -32,7 +32,7 @@ Phaser 3 + TypeScript 竖屏经营游戏。领域词汇见根目录 `GLOSSARY.md
 - **加新功能文件**：导出 `XxxMethods`，再在 `TavernScene.ts` 的 import、`interface TavernScene extends …` 和 mixin 列表里各加一处。
 - **加新状态字段**：只在 `TavernScene.ts` 的类里声明（不要写 `private`，其他文件要访问）。
 - **玩法计时一律用 `this.time.now`（场景时钟）或 `this.time` 计时器、`this.tweens` 补间**：打开任何页面都不再暂停营业（`worldPaused` 已移除）。例外：**现实时钟**（天色、状态栏时间）只允许 `SessionMethods.realNow()` 读 `new Date()`，只用于表现；**营业倒计时**（`scene/session.ts`）直接读 `Date.now()`，因为一局几分钟到几小时、关页面也要继续（ADR-0026）；**修为与闭关**（`scene/cultivation.ts`、`src/cultivation.ts`）和**采集冷却**（`scene/overlays/gathering.ts`，以及 `logic.ts` 的 `isGatherReady`、主界面与伙计页的采集倒计时）同样走墙钟，见 ADR-0017。
-- **加新子系统页面**：用 `this.openSubsystemPage(标题)` 开页（黑底、标题、底部关闭条都在里面，**不暂停**营业），往返回的 layer 里加内容即可。菜单、结算这类非子系统弹窗不走它。
+- **加新子系统页面**：用 `this.openSubsystemPage(标题)` 开页（黑底、标题、左上角返回箭头都在里面，**不暂停**营业），往返回的 layer 里加内容即可。菜单、结算这类非子系统弹窗不走它。
 - **聚灵阵的约定**：阵盘坐标、形状件旋转/重叠合法性、蒲垫指派与逐件折叠的聚灵总值都是纯函数；没有草稿态，落下即校验、即时生效并存档；每次生效前按旧总值 `settleAllCultivation()`。口径见 ADR-0031。
   - **局部刷新例外**：只有聚灵阵页用 `refreshArrayOverlay()` 延迟一帧重画动态容器，因为拖拽中的对象不能被整页重建销毁；其它子系统页仍按「交互后整页重建」的约定。
 

@@ -277,19 +277,13 @@ export class UiMethods {
     );
   }
 
-  /** 副屏底部的大号关闭条：不再要求点中小字「关闭」。 */
-  addOverlayClose(this: TavernScene, layer: Phaser.GameObjects.Container, y: number, label = "关闭", onClose = () => this.destroyOverlay()) {
-    layer.add(
-      this.add
-        .rectangle(40, y, 640, 80, 0x33251b)
-        .setOrigin(0, 0)
-        .setStrokeStyle(2, 0x8a6a3a)
-        .setInteractive({ useHandCursor: true })
-        .on("pointerup", onClose),
-    );
-    layer.add(
-      this.add.text(360, y + 40, label, { fontSize: "24px", color: "#f5e6c8" }).setOrigin(0.5),
-    );
+  /** 子系统页左上角的返回箭头：热区比字形大，方便手指点。 */
+  addOverlayClose(this: TavernScene, layer: Phaser.GameObjects.Container, onClose = () => this.destroyOverlay()) {
+    const arrow = this.add
+      .text(40, 58, "←", { fontSize: "36px", color: "#ffe6a8", fontFamily: XIAN_FONT })
+      .setInteractive({ useHandCursor: true });
+    this.expandHitArea(arrow, 14);
+    layer.add(arrow.on("pointerup", onClose));
   }
 
   /** 定宽底栏按钮：外框固定、文字居中，四格刚好占满一屏。 */
@@ -309,7 +303,7 @@ export class UiMethods {
       .setOrigin(0.5);
     const box = this.add.container(x, y, [rect, text]).setDepth(31).setScrollFactor(0);
     // 容器自己吃点击：孩子的位置会随容器变换，直接用显式命中区最稳
-    // 用 pointerup 不用 pointerdown：按下就开面板时，同一指针松开会被新面板底部的关闭条吃掉
+    // 用 pointerup 不用 pointerdown：按下就开面板时，同一指针松开会被新面板的关闭控件吃掉
     box
       .setInteractive(new Phaser.Geom.Rectangle(-w / 2, -h / 2, w, h), Phaser.Geom.Rectangle.Contains)
       .on("pointerup", () => {
@@ -481,16 +475,16 @@ export class UiMethods {
   }
 
   /**
-   * 打开一个子系统页面：清掉旧页，铺黑底、写标题、底部放关闭条。
+   * 打开一个子系统页面：清掉旧页，铺黑底、写标题、左上角放返回箭头。
    * 子系统页面**不暂停**营业——倒计时与店内模拟照常推进。
    */
-  openSubsystemPage(this: TavernScene, title: string, closeLabel = "关闭", onClose?: () => void): Phaser.GameObjects.Container {
+  openSubsystemPage(this: TavernScene, title: string, onClose?: () => void): Phaser.GameObjects.Container {
     this.destroyOverlay();
     const cam = this.cameras.main;
     const layer = this.add.container(cam.scrollX, cam.scrollY).setDepth(100);
     layer.add(this.add.rectangle(0, 0, SCREEN_W, SCREEN_H, 0x000000, 0.97).setOrigin(0, 0).setInteractive());
-    layer.add(this.add.text(40, 58, title, { fontSize: "36px", color: "#ffe6a8", fontFamily: XIAN_FONT }));
-    this.addOverlayClose(layer, 1150, closeLabel, onClose);
+    layer.add(this.add.text(110, 58, title, { fontSize: "36px", color: "#ffe6a8", fontFamily: XIAN_FONT }));
+    this.addOverlayClose(layer, onClose);
     this.overlay = layer;
     return layer;
   }

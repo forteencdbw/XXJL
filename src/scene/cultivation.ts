@@ -106,7 +106,7 @@ export class CultivationMethods {
     if (team.length === 0 || away < AWAY_SUMMARY_MS) return;
     const hours = Math.floor(away / 3_600_000);
     const minutes = Math.floor(away / 60_000) % 60;
-    const layer = this.openSubsystemPage("修行所得", "知道了");
+    const layer = this.openSubsystemPage("修行所得");
     layer.add(
       this.add.text(40, 120, `离开 ${hours ? `${hours} 小时 ` : ""}${minutes} 分钟，修炼中的人修为照常增长：`, { fontSize: "18px", color: "#b8c8d8" }),
     );
